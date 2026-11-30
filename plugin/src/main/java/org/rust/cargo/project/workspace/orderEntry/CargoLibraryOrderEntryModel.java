@@ -21,7 +21,7 @@ import consulo.virtualFileSystem.util.VirtualFileUtil;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.cargo.api.model.CargoProject;
-import org.rust.cargo.project.model.CargoProjectServiceUtil;
+import org.rust.cargo.api.model.CargoProjectsService;
 import org.rust.cargo.project.workspace.CargoLibraries;
 import org.rust.cargo.project.workspace.CargoLibrary;
 import org.rust.cargo.api.workspace.CargoWorkspace;
@@ -266,7 +266,13 @@ public class CargoLibraryOrderEntryModel implements CustomOrderEntryModel {
         if (myManifestPath == null || project.isDisposed()) {
             return false;
         }
-        for (CargoProject cargoProject : CargoProjectServiceUtil.getCargoProjects(project).getAllProjects()) {
+        // an external project is attached through the service, so none exists before it is created. Not created yet,
+        // it may be under construction on another thread, which waits for the write lock this runs under
+        CargoProjectsService service = project.getInstanceIfCreated(CargoProjectsService.class);
+        if (service == null) {
+            return false;
+        }
+        for (CargoProject cargoProject : service.getAllProjects()) {
             if (cargoProject.isExternal() && myManifestPath.equals(cargoProject.getManifest().toString())) {
                 return true;
             }
