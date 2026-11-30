@@ -5,9 +5,11 @@
 
 package org.rust.ide.navigation.goto_;
 
+import consulo.annotation.component.ExtensionImpl;
 import consulo.project.util.query.QueryExecutorBase;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.search.DefinitionsScopedSearch;
+import consulo.language.psi.search.DefinitionsScopedSearchExecutor;
 import java.util.function.Predicate;
 import consulo.application.util.query.Query;
 import jakarta.annotation.Nonnull;
@@ -22,7 +24,9 @@ import org.rust.lang.core.psi.ext.impl.RsTraitItemUtil;
 import consulo.application.util.function.Processor;
 import consulo.application.util.query.CollectionQuery;
 
-public class RsImplsSearch extends QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters> {
+@ExtensionImpl
+public class RsImplsSearch extends QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>
+    implements DefinitionsScopedSearchExecutor {
 
     public RsImplsSearch() {
         super(/* readAction = */ true);

@@ -9,9 +9,11 @@ import consulo.application.Application;
 import consulo.codeEditor.Editor;
 import consulo.it.HeadlessApplicationExtension;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.search.DefinitionsScopedSearchExecutor;
 import consulo.language.editor.action.TypeDeclarationProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.rust.ide.navigation.goto_.RsImplsSearch;
 import org.rust.ide.navigation.goto_.RsTypeDeclarationProvider;
 
 import java.lang.reflect.Method;
@@ -43,5 +45,14 @@ public class RsNavigationExtensionsRegisteredTest {
         assertThat(overriding.getDeclaringClass())
             .as("the provider must override the method the editor calls, not one of its own")
             .isEqualTo(RsTypeDeclarationProvider.class);
+    }
+
+    @Test
+    public void goToImplementationHasItsSearch(Application application) {
+        List<DefinitionsScopedSearchExecutor> executors =
+            application.getExtensionPoint(DefinitionsScopedSearchExecutor.class).getExtensionList();
+        assertThat(executors)
+            .as("Go to Implementation finds nothing for Rust unless its search is one of the definitions search executors")
+            .hasAtLeastOneElementOfType(RsImplsSearch.class);
     }
 }
