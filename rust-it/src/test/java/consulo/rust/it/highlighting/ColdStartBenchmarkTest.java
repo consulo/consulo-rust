@@ -14,11 +14,7 @@ import consulo.it.AllowLogError;
 import consulo.it.HeadlessModules;
 import consulo.it.HeadlessProjectExtension;
 import consulo.it.HeadlessProjects;
-import consulo.application.util.matcher.PrefixMatcher;
 import consulo.language.editor.completion.CompletionResultSet;
-import consulo.language.editor.completion.CompletionSorter;
-import consulo.language.editor.completion.lookup.LookupElement;
-import consulo.language.pattern.ElementPattern;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiManager;
 import consulo.language.psi.PsiReference;
@@ -40,6 +36,7 @@ import org.rust.cargo.api.model.CargoProjectsUtil;
 import org.rust.cargo.api.workspace.CargoWorkspace;
 import org.rust.lang.core.crate.Crate;
 import org.rust.lang.core.crate.CrateGraphService;
+import consulo.rust.it.support.CollectingResultSet;
 import org.rust.ide.completion.RsCommonCompletionProvider;
 import org.rust.lang.core.completion.RsCompletionContext;
 import org.rust.lang.core.psi.RsMethodCall;
@@ -92,7 +89,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -513,7 +509,7 @@ public class ColdStartBenchmarkTest {
             if (firstAt[0] < 0) firstAt[0] = millis(start);
             variants.add(element.getLookupString());
         });
-        RsCommonCompletionProvider.INSTANCE.addMethodAndFieldCompletion(call, result, new RsCompletionContext());
+        RsCommonCompletionProvider.INSTANCE.addMethodAndFieldCompletion(call, result, new RsCompletionContext(call, null, false));
         String receiver = RsMethodOrFieldUtil.getReceiver(call).getText().replace('\n', ' ');
         if (receiver.length() > 30) receiver = receiver.substring(0, 30) + "..";
         String written = call.getReferenceName();
@@ -525,53 +521,5 @@ public class ColdStartBenchmarkTest {
         }
         return variants.size() + " variants of `" + receiver + ".`, first after " + firstAt[0] + " ms"
             + (variants.contains(written) ? "" : ", `" + written + "` missing");
-    }
-
-    /** Hands every variant a provider adds to {@code consumer}, matched against no prefix. */
-    private static final class CollectingResultSet extends CompletionResultSet {
-        private final Consumer<LookupElement> myConsumer;
-
-        CollectingResultSet(Consumer<LookupElement> consumer) {
-            super(PrefixMatcher.ALWAYS_TRUE, result -> {
-            }, null);
-            myConsumer = consumer;
-        }
-
-        @Override
-        public void addElement(LookupElement element) {
-            myConsumer.accept(element);
-        }
-
-        @Override
-        public CompletionResultSet withPrefixMatcher(PrefixMatcher matcher) {
-            return this;
-        }
-
-        @Override
-        public CompletionResultSet withPrefixMatcher(String prefix) {
-            return this;
-        }
-
-        @Override
-        public CompletionResultSet withRelevanceSorter(CompletionSorter sorter) {
-            return this;
-        }
-
-        @Override
-        public void addLookupAdvertisement(String text) {
-        }
-
-        @Override
-        public CompletionResultSet caseInsensitive() {
-            return this;
-        }
-
-        @Override
-        public void restartCompletionOnPrefixChange(ElementPattern<String> prefixCondition) {
-        }
-
-        @Override
-        public void restartCompletionWhenNothingMatches() {
-        }
     }
 }

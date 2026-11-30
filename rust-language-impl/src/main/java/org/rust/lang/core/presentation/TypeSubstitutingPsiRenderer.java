@@ -37,7 +37,9 @@ public class TypeSubstitutingPsiRenderer extends RsPsiRenderer {
     public void appendTypeReference(@Nonnull StringBuilder sb, @Nonnull RsTypeReference type) {
         Ty ty = org.rust.lang.core.types.ExtensionsUtil.getRawType(type);
         if (ty instanceof TyTypeParameter tyParam && subst.get(tyParam) != null) {
-            sb.append(org.rust.lang.core.psi.ext.impl.RsTypeReferenceUtil.substAndGetText(type, subst));
+            // the type the parameter stands for, rendered as a type: rendering the reference again with this renderer
+            // finds the same parameter and never ends
+            sb.append(TypeRendering.render(FoldUtil.substitute(tyParam, subst)));
         } else {
             super.appendTypeReference(sb, type);
         }
