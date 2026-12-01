@@ -47,6 +47,11 @@ import java.util.function.Consumer;
 @ExtensionImpl
 public class CargoModuleImportProvider implements ModuleImportProvider<ModuleImportContext> {
 
+    @Override
+    public String getId() {
+        return "cargo";
+    }
+
     @Nonnull
     @Override
     public LocalizeValue getName() {
