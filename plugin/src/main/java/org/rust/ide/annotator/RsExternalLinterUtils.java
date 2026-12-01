@@ -12,7 +12,8 @@ import consulo.language.editor.rawHighlight.HighlightInfoType;
 import consulo.language.editor.inspection.SuppressIntentionActionFromFix;
 import consulo.language.editor.annotation.HighlightSeverity;
 import consulo.disposer.Disposable;
-import consulo.application.WriteAction;
+import consulo.ui.UIAction;
+import consulo.util.concurrent.coroutine.CoroutineScope;
 import consulo.logging.Logger;
 import consulo.document.Document;
 import consulo.application.progress.EmptyProgressIndicator;
@@ -121,12 +122,19 @@ public final class RsExternalLinterUtils {
         @Nonnull Path workingDirectory,
         @Nonnull CargoCheckArgs args
     ) {
-        RsExternalLinterWidget widget = WriteAction.computeAndWait(() -> {
-            org.rust.ide.rustfmt.RustfmtWatcher.saveAllDocumentsAsTheyAre();
-            StatusBar statusBar = WindowManager.getInstance().getStatusBar(project);
-            if (statusBar == null) return null;
-            return statusBar.<RsExternalLinterWidget>findWidget(w -> w instanceof RsExternalLinterWidget).orElse(null);
-        });
+        // called on a background thread without read lock: saving documents (takes its own write action) and the status bar need UI thread
+        RsExternalLinterWidget widget = UIAction.<Object, RsExternalLinterWidget>apply(ignored -> {
+                org.rust.ide.rustfmt.RustfmtWatcher.saveAllDocumentsAsTheyAre();
+                StatusBar statusBar = WindowManager.getInstance().getStatusBar(project);
+                if (statusBar == null) {
+                    return null;
+                }
+                return statusBar.<RsExternalLinterWidget>findWidget(w -> w instanceof RsExternalLinterWidget).orElse(null);
+            })
+            .toCoroutine()
+            .runAsync(CoroutineScope.of(project.coroutineContext()), null)
+            .toFuture()
+            .join();
 
         CompletableFuture<RsExternalLinterResult> future = new CompletableFuture<>();
         Task.Backgroundable task = new Task.Backgroundable(

@@ -6,7 +6,6 @@
 package org.rust.debugger;
 
 import consulo.annotation.component.ExtensionImpl;
-import consulo.language.Language;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiFileFactory;
@@ -30,8 +29,8 @@ public class RsNativeDebuggerLanguageSupport implements NativeDebuggerLanguageSu
     private static final List<String> TYPE_PREFIXES = List.of("&mut ", "&", "*mut ", "*const ", "mut ", "dyn ", "impl ");
 
     @Override
-    public Language getLanguage() {
-        return RsLanguage.INSTANCE;
+    public String getLanguageId() {
+        return RsLanguage.ID;
     }
 
     @Override

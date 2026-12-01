@@ -10,10 +10,12 @@ import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
 
 public final class RsLanguage extends Language {
+    public static final String ID = "Rust";
+
     public static final RsLanguage INSTANCE = new RsLanguage();
 
     private RsLanguage() {
-        super("Rust", "text/rust", "text/x-rust", "application/x-rust");
+        super(ID, "text/rust", "text/x-rust", "application/x-rust");
     }
 
     @Override
