@@ -259,7 +259,8 @@ public final class CargoProjectServiceUtil {
             ModifiableRootModel rootModel = ModuleRootManager.getInstance(module).getModifiableModel();
             RustMutableModuleExtension extension =
                 rootModel.getExtensionWithoutCheck(RustMutableModuleExtension.class);
-            if (extension == null || (extension.isEnabled() && !extension.getInheritableSdk().isNull())) {
+            // a module whose toolchain is named but missing - set up elsewhere, or removed since - is set up again
+            if (extension == null || (extension.isEnabled() && extension.getInheritableSdk().get() != null)) {
                 rootModel.dispose();
                 continue;
             }
