@@ -4,716 +4,423 @@
  */
 
 package org.rust.toml.crates.local;
-import consulo.index.io.PersistentHashMap;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import consulo.annotation.component.ServiceImpl;
+import consulo.application.util.concurrent.AppExecutorUtil;
+import consulo.application.util.registry.Registry;
 import consulo.disposer.Disposable;
-import consulo.application.Application;
-import consulo.application.ApplicationManager;
-import consulo.application.WriteAction;
+import consulo.http.HttpRequests;
+import consulo.http.HttpStatusException;
+import consulo.language.editor.DaemonCodeAnalyzer;
 import consulo.logging.Logger;
-import consulo.application.progress.ProgressIndicator;
-import consulo.application.progress.ProgressManager;
-import consulo.application.progress.Task;
-import consulo.virtualFileSystem.FileWatchService;
-import consulo.virtualFileSystem.LocalFileSystem;
-import consulo.virtualFileSystem.util.VirtualFileUtil;
-import consulo.virtualFileSystem.VirtualFile;
-import consulo.virtualFileSystem.RefreshQueue;
-import consulo.virtualFileSystem.event.VFileEvent;
 import consulo.process.local.EnvironmentUtil;
-import consulo.index.io.data.DataExternalizer;
-import consulo.index.io.data.IOUtil;
-import consulo.index.io.KeyDescriptor;
-import consulo.index.io.EnumeratorStringDescriptor;
-import consulo.ui.ex.awt.UIUtil;
-import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.api.errors.GitAPIException;
-import org.eclipse.jgit.diff.DiffEntry;
-import org.eclipse.jgit.errors.MissingObjectException;
-import org.eclipse.jgit.errors.RepositoryNotFoundException;
-import org.eclipse.jgit.errors.RevisionSyntaxException;
-import org.eclipse.jgit.lib.ObjectId;
-import org.eclipse.jgit.lib.ObjectLoader;
-import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.lib.RepositoryCache;
-import org.eclipse.jgit.revwalk.RevWalk;
-import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
-import org.eclipse.jgit.treewalk.CanonicalTreeParser;
-import org.eclipse.jgit.treewalk.TreeWalk;
-import org.eclipse.jgit.treewalk.filter.OrTreeFilter;
-import org.eclipse.jgit.treewalk.filter.PathFilter;
-import org.eclipse.jgit.treewalk.filter.TreeFilter;
+import consulo.project.Project;
+import consulo.project.ProjectManager;
 import jakarta.annotation.Nonnull;
-import jakarta.inject.Inject;
 import jakarta.annotation.Nullable;
-
-import org.rust.RsBundle;
-import org.rust.openapiext.RsPathManager;
-import org.rust.openapiext.OpenApiUtil;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import org.rust.ide.utils.IoUtil;
 import org.rust.stdext.RsResult;
-import org.rust.util.RsBackgroundTaskQueue;
 
-import java.io.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.Executors;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
-import org.rust.stdext.PathUtil;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
+/**
+ * The crates of crates.io from its sparse index - the one Cargo itself reads - one small file per crate, fetched when a
+ * crate is asked for, never all of them: no git index, no Cargo run, so nothing here waits for or holds the locks of
+ * Cargo.
+ * <p>
+ * A crate is taken from memory, else from the cache Cargo keeps of the sparse index on this machine (what it has
+ * fetched for the builds), else it is fetched from {@code index.crates.io} in the background - meanwhile the answer is
+ * {@link Error#NOT_YET_LOADED}, and the analysis restarts once the crate is there. What is older than the update
+ * interval is fetched again in the background, the old answer standing until then.
+ */
+@Singleton
 @ServiceImpl
 public class CratesLocalIndexServiceImpl implements CratesLocalIndexService, Disposable {
-
     private static final Logger LOG = Logger.getInstance(CratesLocalIndexServiceImpl.class);
-    private static final String CRATES_IO_HASH = "github.com-1ecc6299db9ec823";
-    private static final String CORRUPTION_MARKER_NAME = "corruption.marker";
-    private static final String CARGO_REGISTRY_INDEX_TAG = "origin/HEAD";
-    private static final String INVALID_COMMIT_HASH = "<invalid>";
-    private static final int CRATES_INDEX_VERSION = 1;
 
-    private final RsBackgroundTaskQueue myQueue;
-    private final Object myInnerStateLock = new Object();
-    private volatile InnerState myInnerState = new InnerState.Loading();
-    private final AtomicInteger myUpdateTaskCount = new AtomicInteger(0);
+    private static final String SPARSE_INDEX_URL = "https://index.crates.io/";
+    private static final String CARGO_SPARSE_CACHE_PREFIX = "index.crates.io-";
+    private static final int CARGO_CACHE_VERSION = 3;
+    private static final int CARGO_CACHE_HEADER_LENGTH = 5;
+    private static final int DEFAULT_UPDATE_INTERVAL_MIN = 60;
+    private static final long CARGO_CACHE_RESCAN_MILLIS = TimeUnit.MINUTES.toMillis(1);
+    private static final int MAX_PARALLEL_FETCHES = 4;
 
-    private boolean isUpdating() {
-        return myUpdateTaskCount.get() != 0;
-    }
+    private static final ObjectMapper JSON = JsonMapper.builder()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build();
+
+    private final ExecutorService myExecutor;
+    private final ConcurrentMap<String, CachedCrate> myCrates = new ConcurrentHashMap<>();
+    private final Set<String> myFetching = ConcurrentHashMap.newKeySet();
+    private volatile boolean myDisposed;
+
+    private volatile @Nullable CargoCache myCargoCache;
 
     @Inject
-    public CratesLocalIndexServiceImpl(Application application) {
-        myQueue = new RsBackgroundTaskQueue(application, application);
-        loadAsync();
-    }
-
-    private void loadAsync() {
-        LOG.debug("Loading CratesLocalIndexService");
-        ApplicationManager.getApplication().executeOnPooledThread(() -> {
-            try {
-                resetIndexIfNeeded();
-            } catch (IOException e) {
-                LOG.error(e);
-            }
-
-            RsResult<CratesLocalIndexServiceImplInner, CratesLocalIndexService.Error.InternalError> inner =
-                CratesLocalIndexServiceImplInner.tryCreate(getCargoRegistryIndexPath(), getBaseCratesLocalIndexDir());
-
-            synchronized (myInnerStateLock) {
-                InnerState oldState = myInnerState;
-                if (oldState instanceof InnerState.Loading) {
-                    if (inner.isOk()) {
-                        CratesLocalIndexServiceImplInner ok = inner.unwrap();
-                        updateIndex(ok);
-                        myInnerState = new InnerState.Loaded(ok);
-                    } else {
-                        myInnerState = new InnerState.Err(((RsResult.Err<?, CratesLocalIndexService.Error.InternalError>) inner).getErr());
-                    }
-                } else if (oldState instanceof InnerState.Disposed) {
-                    if (inner.isOk()) {
-                        inner.unwrap().close();
-                    }
-                }
-            }
-            LOG.debug("Loading CratesLocalIndexService finished");
-        });
+    public CratesLocalIndexServiceImpl() {
+        myExecutor = AppExecutorUtil.createBoundedApplicationPoolExecutor("Crates.io sparse index", MAX_PARALLEL_FETCHES);
     }
 
     @Nonnull
     @Override
     public RsResult<CargoRegistryCrate, Error> getCrate(@Nonnull String crateName) {
-        return handleErrors(inner -> inner.getCrate(crateName));
+        if (myDisposed) {
+            return new RsResult.Err<>(Error.DISPOSED);
+        }
+
+        String name = crateName.toLowerCase(Locale.ROOT);
+        if (indexPath(name) == null) {
+            return new RsResult.Ok<>(null);
+        }
+
+        CachedCrate cached = myCrates.get(name);
+        if (cached == null) {
+            cached = readFromCargoCache(name);
+            if (cached != null) {
+                CachedCrate raced = myCrates.putIfAbsent(name, cached);
+                if (raced != null) {
+                    cached = raced;
+                }
+            }
+        }
+
+        if (cached == null) {
+            fetchLater(name);
+            return new RsResult.Err<>(Error.NOT_YET_LOADED);
+        }
+
+        if (isOutdated(cached)) {
+            fetchLater(name);
+        }
+        return new RsResult.Ok<>(cached.crate());
     }
 
     @Nonnull
     @Override
     public RsResult<List<String>, Error> getAllCrateNames() {
-        return handleErrors(CratesLocalIndexServiceImplInner::getAllCrateNames);
-    }
-
-    @Nonnull
-    private <T> RsResult<T, Error> handleErrors(@Nonnull ThrowingFunction<CratesLocalIndexServiceImplInner, T> action) {
-        if (isUpdating()) {
-            return new RsResult.Err<>(Error.UPDATING);
-        }
-        InnerState state = myInnerState;
-        if (state instanceof InnerState.Loading) {
-            return new RsResult.Err<>(Error.NOT_YET_LOADED);
-        } else if (state instanceof InnerState.Loaded) {
-            try {
-                return new RsResult.Ok<>(action.apply(((InnerState.Loaded) state).myInner));
-            } catch (IOException e) {
-                return new RsResult.Err<>(onPersistentHashMapError((InnerState.Loaded) state, e));
-            }
-        } else if (state instanceof InnerState.Err) {
-            return new RsResult.Err<>(((InnerState.Err) state).myErr);
-        } else {
+        if (myDisposed) {
             return new RsResult.Err<>(Error.DISPOSED);
         }
-    }
 
-    @Nonnull
-    private Error.InternalError onPersistentHashMapError(@Nonnull InnerState.Loaded lastInnerState, @Nonnull IOException e) {
-        Error.InternalError err = new Error.InternalError.PersistentHashMapReadError(e.toString());
-        synchronized (myInnerStateLock) {
-            if (myInnerState == lastInnerState) {
-                lastInnerState.myInner.close();
-                myInnerState = new InnerState.Err(err);
+        Set<String> names = new LinkedHashSet<>(cargoCache().crateNames());
+        for (Map.Entry<String, CachedCrate> entry : myCrates.entrySet()) {
+            if (entry.getValue().crate() != null) {
+                names.add(entry.getKey());
             }
         }
-        LOG.warn(e);
-        return err;
-    }
-
-    public void recoverIfNeeded() {
-        boolean shouldReload;
-        synchronized (myInnerStateLock) {
-            if (myInnerState instanceof InnerState.Err) {
-                myInnerState = new InnerState.Loading();
-                shouldReload = true;
-            } else {
-                shouldReload = false;
-            }
-        }
-        if (shouldReload) {
-            loadAsync();
-        }
-    }
-
-    public boolean hasInterestingEvent(@Nonnull List<? extends VFileEvent> events) {
-        InnerState state = myInnerState;
-        if (!(state instanceof InnerState.Loaded)) return false;
-        String refsLocation = ((InnerState.Loaded) state).myInner.getCargoRegistryIndexRefsLocation();
-        for (VFileEvent event : events) {
-            if (event.getPath().startsWith(refsLocation)) return true;
-        }
-        return false;
-    }
-
-    public void updateIndex() {
-        InnerState state = myInnerState;
-        if (!(state instanceof InnerState.Loaded)) return;
-        updateIndex(((InnerState.Loaded) state).myInner);
-    }
-
-    private void updateIndex(@Nonnull CratesLocalIndexServiceImplInner inner) {
-        myUpdateTaskCount.incrementAndGet();
-        myQueue.run(inner.createUpdateTask(
-            (i, err) -> updateTaskFailed(i, err),
-            () -> updateTaskFinished()
-        ));
+        return new RsResult.Ok<>(new ArrayList<>(names));
     }
 
     @Override
     public void dispose() {
-        myQueue.dispose();
-        synchronized (myInnerStateLock) {
-            InnerState state = myInnerState;
-            if (state instanceof InnerState.Loaded) {
-                ((InnerState.Loaded) state).myInner.close();
-            }
-            myInnerState = new InnerState.Disposed();
-        }
+        myDisposed = true;
+        myExecutor.shutdownNow();
     }
 
-    private void updateTaskFailed(@Nonnull CratesLocalIndexServiceImplInner inner, @Nonnull Error.InternalError err) {
-        synchronized (myInnerStateLock) {
-            if (myInnerState instanceof InnerState.Loaded && ((InnerState.Loaded) myInnerState).myInner == inner) {
-                myInnerState = new InnerState.Err(err);
-            }
-        }
-    }
-
-    private void updateTaskFinished() {
-        WriteAction.run(() -> myUpdateTaskCount.decrementAndGet());
-    }
-
-    
-    public void awaitLoadedAndUpdated() {
-        while (myInnerState instanceof InnerState.Loading || isUpdating()) {
-            try { Thread.sleep(10); } catch (InterruptedException ignored) {}
-            UIUtil.dispatchAllInvocationEvents();
-        }
-    }
-
-    @Nonnull
-    private static Path getBaseCratesLocalIndexDir() {
-        return RsPathManager.pluginDirInSystem().resolve("crates-local-index");
-    }
-
-    @Nonnull
-    private static Path getCorruptionMarkerFile() {
-        return getBaseCratesLocalIndexDir().resolve(CORRUPTION_MARKER_NAME);
-    }
-
-    @Nonnull
-    private static String getCargoHome() {
-        String cargoHome = EnvironmentUtil.getValue("CARGO_HOME");
-        if (cargoHome != null) return cargoHome;
-        return Paths.get(System.getProperty("user.home"), ".cargo/").toString();
-    }
-
-    @Nonnull
-    private static Path getCargoRegistryIndexPath() {
-        return Paths.get(getCargoHome(), "registry/index/", CRATES_IO_HASH, ".git/");
-    }
-
-    public static void invalidateCaches() throws IOException {
-        Path marker = getCorruptionMarkerFile();
-        Path parent = marker.getParent();
-        if (parent != null) Files.createDirectories(parent);
-        Files.createFile(marker);
-    }
-
-    public static void resetIndexIfNeeded() throws IOException {
-        if (Files.exists(getCorruptionMarkerFile())) {
-            org.rust.stdext.PathUtil.cleanDirectory(getBaseCratesLocalIndexDir());
-        }
-    }
-
-    // Inner state classes
-    private static abstract class InnerState {
-        static class Loading extends InnerState {}
-        static class Loaded extends InnerState {
-            final CratesLocalIndexServiceImplInner myInner;
-            Loaded(@Nonnull CratesLocalIndexServiceImplInner inner) { myInner = inner; }
-        }
-        static class Err extends InnerState {
-            final Error.InternalError myErr;
-            Err(@Nonnull Error.InternalError err) { myErr = err; }
-        }
-        static class Disposed extends InnerState {}
-    }
-
-    @FunctionalInterface
-    private interface ThrowingFunction<T, R> {
-        R apply(T t) throws IOException;
-    }
-
-    // Inner implementation
-    static class CratesLocalIndexServiceImplInner {
-        private final Path myCargoRegistryIndexPath;
-        private final PersistentHashMap<String, CratesLocalIndexService.CargoRegistryCrate> myCrates;
-        private final String myCargoRegistryIndexRefsLocation;
-        private final FileWatchService.WatchRequest myWatchRequest;
-        private final Path myIndexedCommitHashFile;
-        private String myIndexedCommitHash;
-        private final Object myIsClosedLock = new Object();
-        private boolean myIsClosed = false;
-
-        CratesLocalIndexServiceImplInner(@Nonnull Path cargoRegistryIndexPath,
-                                          @Nonnull PersistentHashMap<String, CratesLocalIndexService.CargoRegistryCrate> crates,
-                                          @Nonnull String cargoRegistryIndexRefsLocation,
-                                          @Nullable FileWatchService.WatchRequest watchRequest,
-                                          @Nonnull Path indexedCommitHashFile,
-                                          @Nonnull String indexedCommitHash) {
-            myCargoRegistryIndexPath = cargoRegistryIndexPath;
-            myCrates = crates;
-            myCargoRegistryIndexRefsLocation = cargoRegistryIndexRefsLocation;
-            myWatchRequest = watchRequest;
-            myIndexedCommitHashFile = indexedCommitHashFile;
-            myIndexedCommitHash = indexedCommitHash;
+    private void fetchLater(String name) {
+        if (myDisposed || !myFetching.add(name)) {
+            return;
         }
 
-        @Nonnull
-        String getCargoRegistryIndexRefsLocation() {
-            return myCargoRegistryIndexRefsLocation;
-        }
-
-        @Nullable
-        CratesLocalIndexService.CargoRegistryCrate getCrate(@Nonnull String crateName) throws IOException {
-            return myCrates.get(crateName);
-        }
-
-        @Nonnull
-        List<String> getAllCrateNames() throws IOException {
-            List<String> crateNames = new ArrayList<>();
-            myCrates.processKeys(name -> { crateNames.add(name); return true; });
-            return crateNames;
-        }
-
-        void writeCratesUpdate(@Nonnull List<Map.Entry<String, CratesLocalIndexService.CargoRegistryCrate>> updatedCrates,
-                               @Nonnull String newHeadHash) throws IOException {
-            synchronized (myIsClosedLock) {
-                if (myIsClosed) return;
-                writeCommitHash(myIndexedCommitHashFile, INVALID_COMMIT_HASH);
-            }
-
-            for (Map.Entry<String, CratesLocalIndexService.CargoRegistryCrate> entry : updatedCrates) {
-                myCrates.put(entry.getKey(), entry.getValue());
-            }
-            myCrates.force();
-
-            synchronized (myIsClosedLock) {
-                if (myIsClosed) return;
-                writeCommitHash(myIndexedCommitHashFile, newHeadHash);
-                myIndexedCommitHash = newHeadHash;
-            }
-        }
-
-        @Nonnull
-        Task.Backgroundable createUpdateTask(
-            @Nonnull java.util.function.BiConsumer<CratesLocalIndexServiceImplInner, Error.InternalError> onError,
-            @Nonnull Runnable onFinish) {
-            return new CratesLocalIndexUpdateTask(
-                myCargoRegistryIndexPath,
-                () -> myIndexedCommitHash,
-                (updatedCrates, newHash) -> writeCratesUpdate(updatedCrates, newHash),
-                err -> onError.accept(this, err),
-                onFinish
-            );
-        }
-
-        void close() {
-            synchronized (myIsClosedLock) {
-                myIsClosed = true;
-            }
-            if (myWatchRequest != null) {
-                FileWatchService.getInstance().removeWatchedRoot(myWatchRequest);
-            }
-            try { myCrates.close(); } catch (IOException e) { LOG.warn(e); } catch (Throwable t) { LOG.error(t); }
-        }
-
-        @Nonnull
-        static RsResult<CratesLocalIndexServiceImplInner, Error.InternalError> tryCreate(
-            @Nonnull Path cargoRegistryIndexPath,
-            @Nonnull Path baseCratesLocalRegistryDir) {
-
-            if (!OpenApiUtil.isUnitTestMode()) {
-                OpenApiUtil.checkIsBackgroundThread();
-            }
-
-            Path cargoRegistryIndexRefsPath = cargoRegistryIndexPath.resolve("refs");
-            if (!Files.exists(cargoRegistryIndexPath) || !Files.exists(cargoRegistryIndexRefsPath)) {
-                return new RsResult.Err<>(new Error.InternalError.NoCargoIndex(cargoRegistryIndexPath));
-            }
-
-            String cargoRegistryIndexRefsLocation = cargoRegistryIndexRefsPath.toString();
-            VirtualFile cargoRegistryIndexRefsVFile =
-                LocalFileSystem.getInstance().refreshAndFindFileByPath(cargoRegistryIndexRefsLocation);
-
-            if (cargoRegistryIndexRefsVFile == null) {
-                LOG.error("Failed to subscribe to cargo registry changes in " + cargoRegistryIndexRefsLocation);
-                return new RsResult.Err<>(new Error.InternalError.NoCargoIndex(cargoRegistryIndexRefsPath));
-            }
-
-            Path indexedCommitHashFile = baseCratesLocalRegistryDir.resolve("indexed-commit-hash");
-            String indexedCommitHash = readCommitHash(indexedCommitHashFile);
-
-            if (INVALID_COMMIT_HASH.equals(indexedCommitHash) && Files.exists(baseCratesLocalRegistryDir)) {
+        try {
+            myExecutor.execute(() -> {
                 try {
-                    org.rust.stdext.PathUtil.cleanDirectory(baseCratesLocalRegistryDir);
-                } catch (IOException e) {
-                    LOG.error("Cannot clean directory " + baseCratesLocalRegistryDir, e);
+                    fetch(name);
                 }
-            }
-
-            Path cratesFilePath = baseCratesLocalRegistryDir.resolve("crates-local-index");
-            PersistentHashMap<String, CratesLocalIndexService.CargoRegistryCrate> crates;
-            String[] indexedCommitHashHolder = {indexedCommitHash};
-            try {
-                crates = IOUtil.openCleanOrResetBroken(
-                    () -> new PersistentHashMap<>(
-                        cratesFilePath,
-                        EnumeratorStringDescriptor.INSTANCE,
-                        CrateExternalizer.INSTANCE,
-                        4 * 1024,
-                        CRATES_INDEX_VERSION
-                    ),
-                    () -> {
-                        try {
-                            org.rust.stdext.PathUtil.cleanDirectory(baseCratesLocalRegistryDir);
-                        } catch (IOException ignored) {}
-                        indexedCommitHashHolder[0] = INVALID_COMMIT_HASH;
-                    }
-                );
-            } catch (IOException e) {
-                LOG.error("Cannot open or create PersistentHashMap in " + cratesFilePath, e);
-                return new RsResult.Err<>(new Error.InternalError.PersistentHashMapInitError(cratesFilePath, e.toString()));
-            }
-
-            FileWatchService.WatchRequest watchRequest =
-                FileWatchService.getInstance().addRootToWatch(cargoRegistryIndexRefsVFile.toNioPath(), true);
-
-            VirtualFileUtil.processFilesRecursively(cargoRegistryIndexRefsVFile, f -> true);
-            RefreshQueue.getInstance().refresh(true, true, null, cargoRegistryIndexRefsVFile);
-
-            CratesLocalIndexServiceImplInner inner = new CratesLocalIndexServiceImplInner(
-                cargoRegistryIndexPath, crates, cargoRegistryIndexRefsLocation,
-                watchRequest, indexedCommitHashFile, indexedCommitHashHolder[0]
-            );
-            return new RsResult.Ok<>(inner);
-        }
-
-        @Nonnull
-        private static String readCommitHash(@Nonnull Path indexedCommitHashFile) {
-            if (Files.exists(indexedCommitHashFile)) {
-                try {
-                    return Files.readString(indexedCommitHashFile);
-                } catch (IOException e) {
-                    LOG.warn("Cannot read file " + indexedCommitHashFile, e);
-                    return INVALID_COMMIT_HASH;
+                finally {
+                    myFetching.remove(name);
                 }
-            }
-            return INVALID_COMMIT_HASH;
+            });
         }
-
-        private static void writeCommitHash(@Nonnull Path file, @Nonnull String hash) throws IOException {
-            Files.writeString(file, hash);
+        catch (RuntimeException e) {
+            // the executor is shut down with the service
+            myFetching.remove(name);
         }
     }
 
-    // CrateExternalizer
-    static class CrateExternalizer implements DataExternalizer<CratesLocalIndexService.CargoRegistryCrate> {
-        static final CrateExternalizer INSTANCE = new CrateExternalizer();
-
-        @Override
-        public void save(@Nonnull DataOutput out, @Nonnull CratesLocalIndexService.CargoRegistryCrate value) throws IOException {
-            out.writeInt(value.getVersions().size());
-            for (CratesLocalIndexService.CargoRegistryCrateVersion version : value.getVersions()) {
-                out.writeUTF(version.getVersion());
-                out.writeBoolean(version.isYanked());
-                out.writeInt(version.getFeatures().size());
-                for (String feature : version.getFeatures()) {
-                    out.writeUTF(feature);
-                }
-            }
+    private void fetch(String name) {
+        String path = indexPath(name);
+        if (path == null || myDisposed) {
+            return;
         }
 
-        @Nonnull
-        @Override
-        public CratesLocalIndexService.CargoRegistryCrate read(@Nonnull DataInput inp) throws IOException {
-            List<CratesLocalIndexService.CargoRegistryCrateVersion> versions = new ArrayList<>();
-            int versionsSize = inp.readInt();
-            for (int i = 0; i < versionsSize; i++) {
-                String version = inp.readUTF();
-                boolean yanked = inp.readBoolean();
-                List<String> features = new ArrayList<>();
-                int featuresSize = inp.readInt();
-                for (int j = 0; j < featuresSize; j++) {
-                    features.add(inp.readUTF());
-                }
-                versions.add(new CratesLocalIndexService.CargoRegistryCrateVersion(version, yanked, features));
+        String text;
+        try {
+            text = HttpRequests.request(SPARSE_INDEX_URL + path)
+                .userAgent(IoUtil.USER_AGENT)
+                .gzip(true)
+                .readString(null);
+        }
+        catch (HttpStatusException e) {
+            int status = e.getStatusCode();
+            // what the index has no file for is no crate of crates.io; what else failed tells nothing about the crate
+            if (status == 404 || status == 410 || status == 451) {
+                store(name, null);
             }
-            return new CratesLocalIndexService.CargoRegistryCrate(versions);
+            else {
+                LOG.warn("Cannot fetch crate " + name + " from the crates.io index: HTTP " + status);
+            }
+            return;
+        }
+        catch (IOException e) {
+            LOG.warn("Cannot fetch crate " + name + " from the crates.io index: " + e);
+            return;
+        }
+
+        List<String> lines = new ArrayList<>();
+        for (String line : text.split("\n")) {
+            if (!line.isBlank()) {
+                lines.add(line);
+            }
+        }
+        store(name, parseCrate(lines));
+    }
+
+    private void store(String name, @Nullable CargoRegistryCrate crate) {
+        CachedCrate previous = myCrates.put(name, new CachedCrate(crate, System.currentTimeMillis()));
+        if (previous == null || !sameVersions(previous.crate(), crate)) {
+            restartAnalysis();
         }
     }
 
-    // ParsedVersion for JSON
-    public static class ParsedVersion {
-        public String name;
-        public String vers;
-        public boolean yanked;
-        public HashMap<String, List<String>> features;
+    private static void restartAnalysis() {
+        for (Project project : ProjectManager.getInstance().getOpenProjects()) {
+            if (!project.isDisposed()) {
+                DaemonCodeAnalyzer.getInstance(project).restart();
+            }
+        }
     }
 
-    // Update task
-    @FunctionalInterface
-    interface CratesUpdateWriter {
-        void write(List<Map.Entry<String, CratesLocalIndexService.CargoRegistryCrate>> updatedCrates, String newHeadHash) throws IOException;
+    private static boolean sameVersions(@Nullable CargoRegistryCrate a, @Nullable CargoRegistryCrate b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        List<CargoRegistryCrateVersion> av = a.getVersions();
+        List<CargoRegistryCrateVersion> bv = b.getVersions();
+        if (av.size() != bv.size()) {
+            return false;
+        }
+        for (int i = 0; i < av.size(); i++) {
+            CargoRegistryCrateVersion x = av.get(i);
+            CargoRegistryCrateVersion y = bv.get(i);
+            if (!x.getVersion().equals(y.getVersion()) || x.isYanked() != y.isYanked()) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    private static class CratesLocalIndexUpdateTask extends Task.Backgroundable {
-        private final Path myCargoRegistryIndexPath;
-        private final java.util.function.Supplier<String> myIndexedCommitHashGetter;
-        private final CratesUpdateWriter myWriteCratesUpdate;
-        private final java.util.function.Consumer<Error.InternalError> myOnError;
-        private final Runnable myOnFinish;
+    private static boolean isOutdated(CachedCrate cached) {
+        int minutes = Math.max(1, Registry.intValue("org.rust.crates.local.index.update.interval", DEFAULT_UPDATE_INTERVAL_MIN));
+        return System.currentTimeMillis() - cached.time() > TimeUnit.MINUTES.toMillis(minutes);
+    }
 
-        CratesLocalIndexUpdateTask(@Nonnull Path cargoRegistryIndexPath,
-                                    @Nonnull java.util.function.Supplier<String> indexedCommitHashGetter,
-                                    @Nonnull CratesUpdateWriter writeCratesUpdate,
-                                    @Nonnull java.util.function.Consumer<Error.InternalError> onError,
-                                    @Nonnull Runnable onFinish) {
-            super(null, RsBundle.message("progress.title.loading.cargo.registry.index"), false);
-            myCargoRegistryIndexPath = cargoRegistryIndexPath;
-            myIndexedCommitHashGetter = indexedCommitHashGetter;
-            myWriteCratesUpdate = writeCratesUpdate;
-            myOnError = onError;
-            myOnFinish = onFinish;
+    /**
+     * The path of the crate in the sparse index - and in the cache Cargo keeps of it - by the length of the name: 1, 2,
+     * 3/first letter, then the first two letters and the next two.
+     *
+     * @return {@code null} for a name no crate can have
+     */
+    @Nullable
+    static String indexPath(String name) {
+        if (name.isEmpty() || name.length() > 64) {
+            return null;
         }
-
-        @Override
-        public void run(@Nonnull ProgressIndicator indicator) {
-            FileRepositoryBuilder builder = new FileRepositoryBuilder()
-                .setGitDir(myCargoRegistryIndexPath.toFile());
-
-            List<Map.Entry<String, CratesLocalIndexService.CargoRegistryCrate>> updatedCrates;
-            String newHeadHash;
-
-            try {
-                Repository repository = builder.build();
-                try {
-                    String indexedCommitHash = myIndexedCommitHashGetter.get();
-                    newHeadHash = readRegistryHeadCommitHash(repository);
-                    if (newHeadHash.equals(indexedCommitHash)) return;
-
-                    indicator.checkCanceled();
-                    updatedCrates = readNewCrates(indicator, repository, newHeadHash, indexedCommitHash);
-                } finally {
-                    RepositoryCache.unregister(repository);
-                    repository.close();
-                }
-            } catch (RepositoryNotFoundException e) {
-                LOG.warn(e);
-                myOnError.accept(new Error.InternalError.NoCargoIndex(myCargoRegistryIndexPath));
-                return;
-            } catch (IOException e) {
-                myOnError.accept(new Error.InternalError.RepoReadError(myCargoRegistryIndexPath, e.toString()));
-                LOG.warn(e);
-                return;
-            }
-
-            if (!updatedCrates.isEmpty()) {
-                ProgressManager.getInstance().executeNonCancelableSection(() -> {
-                    try {
-                        myWriteCratesUpdate.write(updatedCrates, newHeadHash);
-                    } catch (IOException e) {
-                        LOG.warn(e);
-                        myOnError.accept(new Error.InternalError.PersistentHashMapWriteError(e.toString()));
-                    }
-                });
-            }
-        }
-
-        @Override
-        public void onFinished() {
-            myOnFinish.run();
-        }
-
-        @Nonnull
-        private String readRegistryHeadCommitHash(@Nonnull Repository repository) throws IOException {
-            ObjectId objectId = repository.resolve(CARGO_REGISTRY_INDEX_TAG);
-            if (objectId != null) return objectId.name();
-            LOG.error("Failed to resolve remote branch in the cargo registry index repository");
-            return INVALID_COMMIT_HASH;
-        }
-
-        @Nonnull
-        private List<Map.Entry<String, CratesLocalIndexService.CargoRegistryCrate>> readNewCrates(
-            @Nonnull ProgressIndicator indicator,
-            @Nonnull Repository repository,
-            @Nonnull String newHeadHash,
-            @Nonnull String prevHeadHash) throws IOException {
-
-            var reader = repository.newObjectReader();
-            CanonicalTreeParser currentTreeIter = new CanonicalTreeParser();
-            ObjectId currentHeadTree = resolveTreeObject(repository, newHeadHash);
-            if (currentHeadTree == null) {
-                LOG.error("Git revision `" + newHeadHash + "^{tree}` cannot be resolved to any object id");
-                return Collections.emptyList();
-            }
-            currentTreeIter.reset(reader, currentHeadTree);
-
-            TreeFilter filter;
-            ObjectId prevHeadTree = resolveTreeObject(repository, prevHeadHash);
-            if (prevHeadTree == null) {
-                filter = TreeFilter.ALL;
-            } else {
-                CanonicalTreeParser prevTreeIter = new CanonicalTreeParser();
-                prevTreeIter.reset(reader, prevHeadTree);
-
-                Git git = new Git(repository);
-                try {
-                    List<DiffEntry> changes = git.diff()
-                        .setNewTree(currentTreeIter)
-                        .setOldTree(prevTreeIter)
-                        .call();
-                    if (changes.isEmpty()) {
-                        filter = TreeFilter.ALL;
-                    } else if (changes.size() == 1) {
-                        filter = PathFilter.create(changes.get(0).getNewPath());
-                    } else {
-                        List<TreeFilter> filters = new ArrayList<>();
-                        for (DiffEntry entry : changes) {
-                            filters.add(PathFilter.create(entry.getNewPath()));
-                        }
-                        filter = OrTreeFilter.create(filters);
-                    }
-                } catch (GitAPIException e) {
-                    LOG.error("Failed to calculate diff due to Git API error: " + e.getMessage());
-                    filter = TreeFilter.ALL;
-                }
-            }
-
-            var revTree = new RevWalk(repository).parseCommit(ObjectId.fromString(newHeadHash)).getTree();
-            ObjectMapper mapper = JsonMapper.builder()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .addModule(new ParameterNamesModule())
-                .build();
-
-            List<Map.Entry<ObjectId, String>> objectIds = new ArrayList<>();
-            try (TreeWalk treeWalk = new TreeWalk(repository)) {
-                treeWalk.addTree(revTree);
-                treeWalk.setFilter(filter);
-                treeWalk.setRecursive(true);
-                treeWalk.setPostOrderTraversal(false);
-
-                while (treeWalk.next()) {
-                    if (treeWalk.isSubtree()) continue;
-                    String path = treeWalk.getPathString();
-                    if (path.startsWith(".") || "config.json".equals(path)) continue;
-                    indicator.checkCanceled();
-                    ObjectId objectId = treeWalk.getObjectId(0);
-                    objectIds.add(Map.entry(objectId, treeWalk.getNameString()));
-                }
-            }
-
-            ExecutorService pool = Executors.newWorkStealingPool(2);
-            try {
-                return objectIds.parallelStream()
-                    .map(entry -> {
-                        indicator.checkCanceled();
-                        try {
-                            ObjectLoader loader = repository.open(entry.getKey());
-                            List<CratesLocalIndexService.CargoRegistryCrateVersion> versions = new ArrayList<>();
-                            BufferedReader fileReader = new BufferedReader(
-                                new InputStreamReader(loader.openStream(), java.nio.charset.StandardCharsets.UTF_8));
-                            String line;
-                            while ((line = fileReader.readLine()) != null) {
-                                if (line.isBlank()) continue;
-                                try {
-                                    versions.add(crateFromJson(line, mapper));
-                                } catch (Exception e) {
-                                    LOG.warn("Failed to parse JSON for crate " + entry.getValue() + ", line " + line, e);
-                                }
-                            }
-                            return Map.entry(entry.getValue(), new CratesLocalIndexService.CargoRegistryCrate(versions));
-                        } catch (IOException e) {
-                            throw new UncheckedIOException(e);
-                        }
-                    })
-                    .collect(Collectors.toList());
-            } finally {
-                pool.shutdownNow();
-            }
-        }
-
-        @Nullable
-        private ObjectId resolveTreeObject(@Nonnull Repository repository, @Nonnull String hash) throws IOException {
-            try {
-                return repository.resolve(hash + "^{tree}");
-            } catch (MissingObjectException e) {
-                LOG.warn(e);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_')) {
                 return null;
             }
         }
 
-        @Nonnull
-        private static CratesLocalIndexService.CargoRegistryCrateVersion crateFromJson(@Nonnull String json, @Nonnull ObjectMapper mapper) throws IOException {
-            ParsedVersion parsedVersion = mapper.readValue(json, ParsedVersion.class);
-            List<String> features = parsedVersion.features != null
-                ? new ArrayList<>(parsedVersion.features.keySet())
-                : Collections.emptyList();
-            return new CratesLocalIndexService.CargoRegistryCrateVersion(parsedVersion.vers, parsedVersion.yanked, features);
+        return switch (name.length()) {
+            case 1 -> "1/" + name;
+            case 2 -> "2/" + name;
+            case 3 -> "3/" + name.charAt(0) + "/" + name;
+            default -> name.substring(0, 2) + "/" + name.substring(2, 4) + "/" + name;
+        };
+    }
+
+    // the cache Cargo keeps of the sparse index
+
+    @Nullable
+    private CachedCrate readFromCargoCache(String name) {
+        Path directory = cargoCache().directory();
+        String path = indexPath(name);
+        if (directory == null || path == null) {
+            return null;
         }
+
+        Path file = directory.resolve(path);
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+
+        try {
+            CargoRegistryCrate crate = parseCargoCache(Files.readAllBytes(file));
+            if (crate == null) {
+                return null;
+            }
+            return new CachedCrate(crate, Files.getLastModifiedTime(file).toMillis());
+        }
+        catch (IOException e) {
+            LOG.warn("Cannot read " + file + ": " + e);
+            return null;
+        }
+    }
+
+    /**
+     * Cargo's cache file of a crate: a byte of the cache version, four of the index version, the revision (the ETag the
+     * index answered with) ended by a zero byte, then a version and its line of the index, each ended by a zero byte,
+     * for every version of the crate.
+     *
+     * @return {@code null} for a file of another version of the cache
+     */
+    @Nullable
+    static CargoRegistryCrate parseCargoCache(byte[] bytes) {
+        if (bytes.length < CARGO_CACHE_HEADER_LENGTH || bytes[0] != CARGO_CACHE_VERSION) {
+            return null;
+        }
+
+        int position = skipZeroTerminated(bytes, CARGO_CACHE_HEADER_LENGTH);
+        List<String> lines = new ArrayList<>();
+        while (position < bytes.length) {
+            int versionEnd = indexOfZero(bytes, position);
+            if (versionEnd < 0) {
+                break;
+            }
+            int lineEnd = indexOfZero(bytes, versionEnd + 1);
+            if (lineEnd < 0) {
+                break;
+            }
+            lines.add(new String(bytes, versionEnd + 1, lineEnd - versionEnd - 1, StandardCharsets.UTF_8));
+            position = lineEnd + 1;
+        }
+        return parseCrate(lines);
+    }
+
+    private static int skipZeroTerminated(byte[] bytes, int from) {
+        int end = indexOfZero(bytes, from);
+        return end < 0 ? bytes.length : end + 1;
+    }
+
+    private static int indexOfZero(byte[] bytes, int from) {
+        for (int i = from; i < bytes.length; i++) {
+            if (bytes[i] == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private CargoCache cargoCache() {
+        CargoCache cache = myCargoCache;
+        if (cache == null || System.currentTimeMillis() - cache.scanTime() > CARGO_CACHE_RESCAN_MILLIS) {
+            cache = scanCargoCache();
+            myCargoCache = cache;
+        }
+        return cache;
+    }
+
+    private static CargoCache scanCargoCache() {
+        long now = System.currentTimeMillis();
+        Path index = Paths.get(cargoHome(), "registry", "index");
+        Path directory = null;
+        // the name of the directory ends with a hash Cargo has changed before: take any of crates.io's sparse index
+        try (Stream<Path> children = Files.list(index)) {
+            directory = children
+                .filter(child -> child.getFileName().toString().startsWith(CARGO_SPARSE_CACHE_PREFIX))
+                .map(child -> child.resolve(".cache"))
+                .filter(Files::isDirectory)
+                .findFirst()
+                .orElse(null);
+        }
+        catch (IOException e) {
+            // no registry index: Cargo has not fetched anything here yet
+        }
+
+        List<String> names = new ArrayList<>();
+        if (directory != null) {
+            try (Stream<Path> files = Files.walk(directory)) {
+                files.filter(Files::isRegularFile).forEach(file -> names.add(file.getFileName().toString()));
+            }
+            catch (IOException e) {
+                LOG.warn("Cannot list " + directory + ": " + e);
+            }
+        }
+        return new CargoCache(directory, names, now);
+    }
+
+    private static String cargoHome() {
+        String cargoHome = EnvironmentUtil.getValue("CARGO_HOME");
+        if (cargoHome != null) {
+            return cargoHome;
+        }
+        return Paths.get(System.getProperty("user.home"), ".cargo").toString();
+    }
+
+    // the lines of the index
+
+    @Nullable
+    private static CargoRegistryCrate parseCrate(List<String> lines) {
+        List<CargoRegistryCrateVersion> versions = new ArrayList<>();
+        for (String line : lines) {
+            try {
+                ParsedVersion parsed = JSON.readValue(line, ParsedVersion.class);
+                if (parsed.vers == null) {
+                    continue;
+                }
+                Set<String> features = new LinkedHashSet<>();
+                if (parsed.features != null) {
+                    features.addAll(parsed.features.keySet());
+                }
+                if (parsed.features2 != null) {
+                    features.addAll(parsed.features2.keySet());
+                }
+                versions.add(new CargoRegistryCrateVersion(parsed.vers, parsed.yanked, new ArrayList<>(features)));
+            }
+            catch (IOException e) {
+                LOG.warn("Cannot read a line of the crates.io index: " + e);
+            }
+        }
+        return versions.isEmpty() ? null : new CargoRegistryCrate(versions);
+    }
+
+    /**
+     * A line of the index: a version of a crate. {@code features2} holds the features of the newer syntax - weak and
+     * namespaced dependencies - which older Cargo versions must not see.
+     */
+    public static class ParsedVersion {
+        public @Nullable String vers;
+        public boolean yanked;
+        public @Nullable Map<String, List<String>> features;
+        public @Nullable Map<String, List<String>> features2;
+    }
+
+    private record CachedCrate(@Nullable CargoRegistryCrate crate, long time) {
+    }
+
+    private record CargoCache(@Nullable Path directory, List<String> crateNames, long scanTime) {
     }
 }

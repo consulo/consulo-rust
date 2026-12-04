@@ -7,7 +7,6 @@ open module consulo.rust.base {
     requires transitive java.desktop;
     requires transitive java.xml;
     requires transitive com.google.gson;
-    requires transitive org.eclipse.jgit;
     requires transitive com.fasterxml.jackson.core;
     requires transitive com.fasterxml.jackson.annotation;
     requires transitive com.fasterxml.jackson.databind;

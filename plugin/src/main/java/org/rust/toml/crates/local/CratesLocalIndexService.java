@@ -14,19 +14,28 @@ import jakarta.annotation.Nullable;
 
 import org.rust.stdext.RsResult;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
+/**
+ * The crates of crates.io, for the completion and the inspections of Cargo.toml.
+ */
 @ServiceAPI(ComponentScope.APPLICATION)
 public interface CratesLocalIndexService {
 
+    /**
+     * @return the crate, {@code null} when crates.io has no crate of the name, or {@link Error#NOT_YET_LOADED} while it
+     * is being fetched
+     */
     @Nonnull
     RsResult<CargoRegistryCrate, Error> getCrate(@Nonnull String crateName);
 
+    /**
+     * @return the names of the crates known without asking crates.io: the ones Cargo has fetched on this machine and the
+     * ones fetched here
+     */
     @Nonnull
     RsResult<List<String>, Error> getAllCrateNames();
 
@@ -41,17 +50,13 @@ public interface CratesLocalIndexService {
     }
 
     abstract class Error {
-        public static final Error UPDATING = new Error() {
-            @Override
-            public String toString() {
-                return "CratesLocalIndexService.Error.Updating(Index is being updated)";
-            }
-        };
-
+        /**
+         * The crate is being fetched from the index: ask again later, the analysis restarts once it is there.
+         */
         public static final Error NOT_YET_LOADED = new Error() {
             @Override
             public String toString() {
-                return "CratesLocalIndexService.Error.NotYetLoaded(The index is not yet loaded)";
+                return "CratesLocalIndexService.Error.NotYetLoaded(The crate is not yet loaded)";
             }
         };
 
@@ -61,82 +66,6 @@ public interface CratesLocalIndexService {
                 return "CratesLocalIndexService.Error.Disposed(The service has been disposed)";
             }
         };
-
-        public static abstract class InternalError extends Error {
-            public static class NoCargoIndex extends InternalError {
-                private final Path myPath;
-
-                public NoCargoIndex(@Nonnull Path path) {
-                    myPath = path;
-                }
-
-                @Nonnull
-                public Path getPath() {
-                    return myPath;
-                }
-
-                @Override
-                public String toString() {
-                    return "NoCargoIndex(" + myPath + ")";
-                }
-            }
-
-            public static class RepoReadError extends InternalError {
-                private final Path myPath;
-                private final String myMessage;
-
-                public RepoReadError(@Nonnull Path path, @Nonnull String message) {
-                    myPath = path;
-                    myMessage = message;
-                }
-
-                @Override
-                public String toString() {
-                    return "RepoReadError(" + myPath + ", " + myMessage + ")";
-                }
-            }
-
-            public static class PersistentHashMapInitError extends InternalError {
-                private final Path myPath;
-                private final String myMessage;
-
-                public PersistentHashMapInitError(@Nonnull Path path, @Nonnull String message) {
-                    myPath = path;
-                    myMessage = message;
-                }
-
-                @Override
-                public String toString() {
-                    return "PersistentHashMapInitError(" + myPath + ", " + myMessage + ")";
-                }
-            }
-
-            public static class PersistentHashMapWriteError extends InternalError {
-                private final String myMessage;
-
-                public PersistentHashMapWriteError(@Nonnull String message) {
-                    myMessage = message;
-                }
-
-                @Override
-                public String toString() {
-                    return "PersistentHashMapWriteError(" + myMessage + ")";
-                }
-            }
-
-            public static class PersistentHashMapReadError extends InternalError {
-                private final String myMessage;
-
-                public PersistentHashMapReadError(@Nonnull String message) {
-                    myMessage = message;
-                }
-
-                @Override
-                public String toString() {
-                    return "PersistentHashMapReadError(" + myMessage + ")";
-                }
-            }
-        }
     }
 
     class CargoRegistryCrate {
@@ -195,9 +124,13 @@ public interface CratesLocalIndexService {
             return myFeatures;
         }
 
+        /**
+         * The version as published, its pre-release kept - {@code 1.0.0-alpha.5} is not {@code 1.0.0}; what is not
+         * valid semver is read as loosely as it goes.
+         */
         @Nullable
         public Version getSemanticVersion() {
-            return Version.coerce(myVersion).orElse(null);
+            return Version.parseOptional(myVersion).or(() -> Version.coerce(myVersion)).orElse(null);
         }
     }
 }
