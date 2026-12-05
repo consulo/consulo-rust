@@ -42,10 +42,11 @@ public class RsGeneratedSourcesWritingAccessProvider extends WritingAccessProvid
 
     @Override
     public boolean isPotentiallyWritable(@Nonnull VirtualFile file) {
-        SimpleReference<Boolean> ref = new SimpleReference<>(Boolean.FALSE);
+        SimpleReference<Boolean> ref = new SimpleReference<>(Boolean.TRUE);
         if (project.getApplication().tryRunReadAction(ref, () -> !CargoProjectsUtil.isGeneratedFile(project, file))) {
             return ref.requiredGet();
         }
-        return false;
+        // the read lock is busy right now: not knowing is no reason to deny writing every file of the project
+        return true;
     }
 }
