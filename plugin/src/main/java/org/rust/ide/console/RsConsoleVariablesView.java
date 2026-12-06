@@ -5,7 +5,7 @@
 
 package org.rust.ide.console;
 
-import consulo.ide.impl.idea.ide.util.treeView.smartTree.SmartTreeStructure;
+import consulo.project.ui.view.tree.smartTree.SmartTreeStructure;
 import consulo.disposer.Disposable;
 import consulo.application.ApplicationManager;
 import consulo.project.Project;
