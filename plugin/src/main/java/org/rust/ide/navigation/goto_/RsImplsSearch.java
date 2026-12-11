@@ -10,6 +10,8 @@ import consulo.project.util.query.QueryExecutorBase;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.search.DefinitionsScopedSearch;
 import consulo.language.psi.search.DefinitionsScopedSearchExecutor;
+
+import java.util.Objects;
 import java.util.function.Predicate;
 import consulo.application.util.query.Query;
 import jakarta.annotation.Nonnull;
@@ -19,7 +21,7 @@ import org.rust.lang.core.psi.RsTraitItem;
 import org.rust.lang.core.psi.ext.RsAbstractable;
 import org.rust.lang.core.psi.ext.impl.RsAbstractableUtil;
 import org.rust.lang.core.psi.ext.impl.RsStructOrEnumItemElementUtil;
-import org.rust.openapiext.QueryExtUtil;
+import org.rust.openapiext.QueryExt;
 import org.rust.lang.core.psi.ext.impl.RsTraitItemUtil;
 
 @ExtensionImpl
@@ -49,7 +51,7 @@ public class RsImplsSearch extends QueryExecutorBase<PsiElement, DefinitionsScop
             return;
         }
 
-        Query<? extends PsiElement> filteredQuery = QueryExtUtil.filterQuery(query, it -> it != null);
+        Query<? extends PsiElement> filteredQuery = QueryExt.filterQuery(query, Objects::nonNull);
         filteredQuery.forEach(consumer);
     }
 }

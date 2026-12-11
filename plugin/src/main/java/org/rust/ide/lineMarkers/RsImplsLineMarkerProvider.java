@@ -18,21 +18,18 @@ import org.rust.RsBundle;
 import org.rust.icons.RsIcons;
 import org.rust.ide.navigation.goto_.RsGoToImplPresentationProvider;
 import org.rust.lang.core.psi.RsEnumItem;
+import org.rust.lang.core.psi.RsImplItem;
 import org.rust.lang.core.psi.RsStructItem;
 import org.rust.lang.core.psi.RsTraitItem;
 import org.rust.lang.core.psi.ext.*;
-import org.rust.openapiext.QueryExtUtil;
+import org.rust.openapiext.QueryExt;
 
-import javax.swing.Icon;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
+
 import org.rust.lang.core.psi.ext.RsElement;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.query.CollectionQuery;
-import consulo.language.Language;
-import consulo.localize.LocalizeValue;
-import consulo.ui.image.Image;
-import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.ext.impl.*;
 
 @ExtensionImpl
@@ -87,13 +84,16 @@ public class RsImplsLineMarkerProvider extends LineMarkerProviderDescriptor {
     public static Query<RsElement> implsQuery(@Nonnull PsiElement psi) {
         PsiElement parent = psi.getParent();
         if (parent instanceof RsTraitItem && ((RsTraitItem) parent).getIdentifier() == psi) {
-            return QueryExtUtil.mapQuery(RsTraitItemUtil.searchForImplementations((RsTraitItem) parent), it -> it);
+            Function<RsImplItem, RsElement> f = it -> it;
+            return QueryExt.mapQuery(RsTraitItemUtil.searchForImplementations((RsTraitItem) parent), f);
         }
         if (parent instanceof RsStructItem && ((RsStructItem) parent).getIdentifier() == psi) {
-            return QueryExtUtil.mapQuery(RsStructOrEnumItemElementUtil.searchForImplementations((RsStructItem) parent), it -> it);
+            Function<RsImplItem, RsElement> f = it -> it;
+            return QueryExt.mapQuery(RsStructOrEnumItemElementUtil.searchForImplementations((RsStructItem) parent), f);
         }
         if (parent instanceof RsEnumItem && ((RsEnumItem) parent).getIdentifier() == psi) {
-            return QueryExtUtil.mapQuery(RsStructOrEnumItemElementUtil.searchForImplementations((RsEnumItem) parent), it -> it);
+            Function<RsImplItem, RsElement> f = it -> it;
+            return QueryExt.mapQuery(RsStructOrEnumItemElementUtil.searchForImplementations((RsEnumItem) parent), f);
         }
         if (parent instanceof RsAbstractable
             && RsElementUtil.getIdentifyingElement((RsAbstractable) parent) == psi

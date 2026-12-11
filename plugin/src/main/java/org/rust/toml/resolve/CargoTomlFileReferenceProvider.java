@@ -4,35 +4,12 @@
  */
 
 package org.rust.toml.resolve;
-import consulo.language.psi.PsiReferenceProvider;
 
-import consulo.util.lang.function.Condition;
 import consulo.document.util.TextRange;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiReference;
-import consulo.language.psi.PsiManager;
-import consulo.language.psi.PsiWhiteSpace;
-import consulo.language.psi.PsiComment;
-import consulo.language.psi.PsiNamedElement;
-import consulo.language.psi.PsiNameIdentifierOwner;
 import consulo.language.psi.PsiDirectory;
-import consulo.language.psi.PsiErrorElement;
-import consulo.language.psi.PsiElementVisitor;
-import consulo.language.psi.PsiElementResolveResult;
-import consulo.language.psi.ResolveResult;
-import consulo.language.psi.PsiPolyVariantReference;
-import consulo.language.psi.PsiReferenceBase;
-import consulo.language.psi.PsiUtilCore;
-import consulo.language.psi.StubBasedPsiElement;
-import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.psi.ElementManipulators;
-import consulo.language.psi.ElementManipulator;
-import consulo.language.psi.LiteralTextEscaper;
-import consulo.language.psi.NavigatablePsiElement;
-import consulo.language.psi.PsiLanguageInjectionHost;
-import consulo.language.psi.ContributedReferenceHost;
-import consulo.language.psi.SyntaxTraverser;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiReference;
+import consulo.language.psi.PsiReferenceProvider;
 import consulo.language.psi.path.FileReference;
 import consulo.language.psi.path.FileReferenceSet;
 import consulo.language.psi.util.PsiTreeUtil;
@@ -41,12 +18,11 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.lang.core.psi.impl.RsFile;
 import org.toml.lang.psi.*;
-import org.toml.lang.psi.ext.TomlLiteralKind;
 import org.toml.lang.psi.ext.TomlLiteralExt;
+import org.toml.lang.psi.ext.TomlLiteralKind;
 
 import java.util.Arrays;
 import java.util.List;
-import consulo.language.psi.PsiFileSystemItem;
 
 public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
     private static final List<String> TARGET_TABLE_NAMES = Arrays.asList("lib", "bin", "test", "bench", "example");
@@ -61,9 +37,13 @@ public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
     @Nonnull
     @Override
     public PsiReference[] getReferencesByElement(@Nonnull PsiElement element, @Nonnull ProcessingContext context) {
-        if (!(element instanceof TomlLiteral)) return PsiReference.EMPTY_ARRAY;
+        if (!(element instanceof TomlLiteral)) {
+            return PsiReference.EMPTY_ARRAY;
+        }
         Object kind = TomlLiteralExt.getKind((TomlLiteral) element);
-        if (!(kind instanceof TomlLiteralKind.StringKind)) return PsiReference.EMPTY_ARRAY;
+        if (!(kind instanceof TomlLiteralKind.StringKind)) {
+            return PsiReference.EMPTY_ARRAY;
+        }
 
         boolean completeDirs;
         boolean completeRustFiles;
@@ -81,7 +61,8 @@ public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
                         ? headerKey.getSegments().get(headerKey.getSegments().size() - 1).getName()
                         : null;
                     completeRustFiles = name != null && TARGET_TABLE_NAMES.contains(name);
-                } else {
+                }
+                else {
                     completeRustFiles = false;
                 }
                 break;
@@ -113,7 +94,8 @@ public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
         FileReferenceSet referenceSet;
         if (ignoreGlobs) {
             referenceSet = new GlobIgnoringFileReferenceSet((TomlLiteral) element, completeDirs, completeRustFiles);
-        } else {
+        }
+        else {
             referenceSet = new CargoTomlFileReferenceSet((TomlLiteral) element, completeDirs, completeRustFiles);
         }
 
@@ -133,8 +115,12 @@ public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
         @Override
         public java.util.function.Predicate<consulo.language.psi.PsiFileSystemItem> getReferenceCompletionFilter() {
             return item -> {
-                if (item instanceof PsiDirectory) return myCompleteDirs;
-                if (item instanceof RsFile) return myCompleteRustFiles;
+                if (item instanceof PsiDirectory) {
+                    return myCompleteDirs;
+                }
+                if (item instanceof RsFile) {
+                    return myCompleteRustFiles;
+                }
                 return false;
             };
         }
@@ -159,13 +145,17 @@ public class CargoTomlFileReferenceProvider extends PsiReferenceProvider {
             if (!myGlobPatternFound && isGlobPathFragment(text)) {
                 myGlobPatternFound = true;
             }
-            if (myGlobPatternFound) return null;
+            if (myGlobPatternFound) {
+                return null;
+            }
             return super.createFileReference(range, index, text);
         }
     }
 
     private static boolean isGlobPathFragment(@Nullable String text) {
-        if (text == null) return false;
+        if (text == null) {
+            return false;
+        }
         return text.contains("?") || text.contains("*") || text.contains("[") || text.contains("]");
     }
 }

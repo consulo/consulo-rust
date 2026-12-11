@@ -5,9 +5,8 @@
 
 package org.rust.ide.template.postfix;
 
-import consulo.language.editor.refactoring.postfixTemplate.PostfixTemplateExpressionSelectorBase;
 import consulo.document.Document;
-import consulo.util.lang.function.Condition;
+import consulo.language.editor.refactoring.postfixTemplate.PostfixTemplateExpressionSelectorBase;
 import consulo.language.psi.PsiElement;
 import org.rust.lang.core.psi.RsTypeReference;
 
@@ -17,7 +16,7 @@ import java.util.List;
 public class RsTypeParentsSelector extends PostfixTemplateExpressionSelectorBase {
 
     public RsTypeParentsSelector() {
-        super((Condition<PsiElement>) element -> element instanceof RsTypeReference);
+        super(element -> element instanceof RsTypeReference);
     }
 
     @Override

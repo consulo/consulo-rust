@@ -4,20 +4,21 @@
  */
 
 package org.rust.openapiext;
-import java.util.function.Function;
 
-import consulo.util.lang.function.Condition;
 import consulo.application.util.query.FilteredQuery;
 import consulo.application.util.query.InstanceofQuery;
 import consulo.application.util.query.Query;
 import jakarta.annotation.Nonnull;
+
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class QueryExt {
     private QueryExt() {
     }
 
     @Nonnull
-    public static <U> Query<U> filterQuery(@Nonnull Query<U> query, @Nonnull Condition<U> condition) {
+    public static <U> Query<U> filterQuery(@Nonnull Query<U> query, @Nonnull Predicate<U> condition) {
         return new FilteredQuery<>(query, condition);
     }
 

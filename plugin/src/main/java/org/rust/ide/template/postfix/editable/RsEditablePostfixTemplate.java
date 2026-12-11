@@ -5,15 +5,12 @@
 
 package org.rust.ide.template.postfix.editable;
 
-import consulo.language.editor.template.TextExpression;
+import consulo.document.Document;
 import consulo.language.editor.postfixTemplate.PostfixTemplateProvider;
 import consulo.language.editor.refactoring.postfixTemplate.EditablePostfixTemplateWithMultipleExpressions;
-import consulo.document.Document;
-import consulo.project.DumbService;
-import consulo.util.lang.function.Condition;
-import consulo.util.lang.function.Conditions;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.project.DumbService;
 import consulo.util.collection.ContainerUtil;
 import org.rust.ide.template.postfix.RsExprParentsSelector;
 import org.rust.lang.core.psi.RsExpr;
@@ -22,10 +19,11 @@ import org.rust.lang.core.psi.RsExprStmt;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class RsEditablePostfixTemplate extends EditablePostfixTemplateWithMultipleExpressions<RsPostfixTemplateExpressionCondition> {
 
-    private static final Condition<PsiElement> PSI_ERROR_FILTER =
+    private static final Predicate<PsiElement> PSI_ERROR_FILTER =
         element -> element != null && !PsiTreeUtil.hasErrorElements(element);
 
     public RsEditablePostfixTemplate(
@@ -43,7 +41,9 @@ public class RsEditablePostfixTemplate extends EditablePostfixTemplateWithMultip
 
     @Override
     protected List<PsiElement> getExpressions(PsiElement context, Document document, int offset) {
-        if (DumbService.getInstance(context.getProject()).isDumb()) return new ArrayList<>();
+        if (DumbService.getInstance(context.getProject()).isDumb()) {
+            return new ArrayList<>();
+        }
 
         List<PsiElement> allExpressions = new RsExprParentsSelector().getExpressions(context, document, offset);
         List<PsiElement> expressions;
@@ -56,10 +56,13 @@ public class RsEditablePostfixTemplate extends EditablePostfixTemplateWithMultip
                     topmost = e;
                 }
             }
-            if (topmost == null) return new ArrayList<>();
+            if (topmost == null) {
+                return new ArrayList<>();
+            }
             expressions = new ArrayList<>();
             expressions.add(topmost);
-        } else {
+        }
+        else {
             expressions = allExpressions;
         }
 
@@ -67,14 +70,16 @@ public class RsEditablePostfixTemplate extends EditablePostfixTemplateWithMultip
             return new ArrayList<>(expressions);
         }
 
-        Condition<PsiElement> localCondition = e -> PSI_ERROR_FILTER.value(e) && e instanceof RsExpr && e.getTextRange().getEndOffset() == offset;
-        java.util.function.Predicate<PsiElement> composite = getExpressionCompositeCondition();
-        return ContainerUtil.filter(expressions, (Condition<PsiElement>) e -> localCondition.value(e) && composite.test(e));
+        Predicate<PsiElement> localCondition = e -> PSI_ERROR_FILTER.test(e) && e instanceof RsExpr && e.getTextRange().getEndOffset() == offset;
+        Predicate<PsiElement> composite = getExpressionCompositeCondition();
+        return ContainerUtil.filter(expressions, e -> localCondition.test(e) && composite.test(e));
     }
 
     @Override
     protected PsiElement getTopmostExpression(PsiElement element) {
-        if (element.getParent() instanceof RsExprStmt) return element.getParent();
+        if (element.getParent() instanceof RsExprStmt) {
+            return element.getParent();
+        }
         return element;
     }
 
