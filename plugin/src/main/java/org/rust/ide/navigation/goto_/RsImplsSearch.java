@@ -21,8 +21,6 @@ import org.rust.lang.core.psi.ext.impl.RsAbstractableUtil;
 import org.rust.lang.core.psi.ext.impl.RsStructOrEnumItemElementUtil;
 import org.rust.openapiext.QueryExtUtil;
 import org.rust.lang.core.psi.ext.impl.RsTraitItemUtil;
-import consulo.application.util.function.Processor;
-import consulo.application.util.query.CollectionQuery;
 
 @ExtensionImpl
 public class RsImplsSearch extends QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>

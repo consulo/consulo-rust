@@ -27,12 +27,12 @@ import org.rust.openapiext.OpenApiUtil;
 import org.rust.stdext.RsResult;
 
 import java.nio.file.Path;
+import java.util.function.Supplier;
+
 import consulo.annotation.component.ActionImpl;
 import consulo.annotation.component.ActionParentRef;
 import consulo.annotation.component.ActionRefAnchor;
 import consulo.annotation.component.ActionRef;
-import consulo.application.util.function.Computable;
-import org.rust.cargo.api.model.CargoProject;
 
 @ActionImpl(
     id = "Rust.NewCargoCrate",
@@ -85,8 +85,7 @@ public class RsCreateCrateAction extends RunCargoCommandActionBase {
             : null;
         Cargo cargo = Cargo.cargoOrWrapper(toolchain, workspaceRoot);
 
-        VirtualFile targetDir = ApplicationManager.getApplication().runWriteAction(
-            (consulo.application.util.function.Computable<VirtualFile>) () -> {
+        VirtualFile targetDir = ApplicationManager.getApplication().runWriteAction((Supplier<VirtualFile>) () -> {
                 try {
                     return root.createChildDirectory(this, name);
                 } catch (java.io.IOException ex) {

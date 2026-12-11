@@ -4,98 +4,59 @@
  */
 
 package org.rust.openapiext;
-import consulo.language.psi.SmartPointerManager;
-import consulo.util.lang.EmptyRunnable;
-import consulo.application.util.function.ThrowableComputable;
-import consulo.application.util.RecursionManager;
-import consulo.language.psi.PsiDocumentManager;
-import consulo.util.jdom.JDOMUtil;
-import consulo.application.util.function.Computable;
-import consulo.util.dataholder.UserDataHolder;
 
-import consulo.container.plugin.PluginDescriptor;
-import consulo.container.plugin.PluginManager;
-import consulo.disposer.Disposable;
-import consulo.language.editor.CommonDataKeys;
-import consulo.dataContext.DataContext;
 import consulo.application.Application;
 import consulo.application.ApplicationManager;
 import consulo.application.ReadAction;
-import consulo.application.WriteAction;
-import consulo.ui.ModalityState;
-import consulo.application.util.ApplicationUtil;
-import consulo.undoRedo.CommandProcessor;
-import consulo.language.editor.WriteCommandAction;
-import consulo.document.Document;
-import consulo.codeEditor.Editor;
-import consulo.container.plugin.PluginId;
-import consulo.document.FileDocumentManager;
-import consulo.module.Module;
-import consulo.module.ModuleManager;
-import consulo.configurable.Configurable;
-import consulo.application.progress.EmptyProgressIndicator;
-import consulo.component.ProcessCanceledException;
-import consulo.application.progress.ProgressIndicator;
-import consulo.application.progress.ProgressManager;
-import consulo.application.progress.ProgressIndicatorListener;
-import consulo.application.event.ApplicationListener;
-import consulo.disposer.Disposer;
-import consulo.project.DumbService;
 import consulo.application.dumb.IndexNotReadyException;
-import consulo.project.Project;
-import consulo.util.dataholder.Key;
-import consulo.util.lang.Pair;
-import consulo.document.util.TextRange;
-import consulo.util.dataholder.UserDataHolderBase;
-import consulo.util.lang.StringUtil;
-import consulo.util.lang.ref.Ref;
-import consulo.util.lang.ThreeState;
-import consulo.component.util.ModificationTracker;
-import consulo.util.io.FileUtil;
-import consulo.util.lang.StringUtil;
-import consulo.virtualFileSystem.util.VirtualFileUtil;
-import consulo.virtualFileSystem.VirtualFile;
-import consulo.virtualFileSystem.VirtualFileManager;
-import consulo.virtualFileSystem.VirtualFileWithId;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiReference;
-import consulo.language.psi.PsiManager;
-import consulo.language.psi.PsiWhiteSpace;
-import consulo.language.psi.PsiComment;
-import consulo.language.psi.PsiNamedElement;
-import consulo.language.psi.PsiNameIdentifierOwner;
-import consulo.language.psi.PsiDirectory;
-import consulo.language.psi.PsiErrorElement;
-import consulo.language.psi.PsiElementVisitor;
-import consulo.language.psi.PsiElementResolveResult;
-import consulo.language.psi.ResolveResult;
-import consulo.language.psi.PsiPolyVariantReference;
-import consulo.language.psi.PsiReferenceBase;
-import consulo.language.psi.PsiUtilCore;
-import consulo.language.psi.StubBasedPsiElement;
-import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.psi.ElementManipulators;
-import consulo.language.psi.ElementManipulator;
-import consulo.language.psi.LiteralTextEscaper;
-import consulo.language.psi.NavigatablePsiElement;
-import consulo.language.psi.PsiLanguageInjectionHost;
-import consulo.language.psi.ContributedReferenceHost;
-import consulo.language.psi.SyntaxTraverser;
+import consulo.application.event.ApplicationListener;
+import consulo.application.progress.EmptyProgressIndicator;
+import consulo.application.progress.ProgressIndicator;
+import consulo.application.progress.ProgressIndicatorListener;
+import consulo.application.progress.ProgressManager;
+import consulo.application.util.ApplicationUtil;
+import consulo.application.util.RecursionManager;
+import consulo.application.util.concurrent.AppExecutorUtil;
+import consulo.application.util.function.ThrowableComputable;
+import consulo.codeEditor.Editor;
+import consulo.component.ProcessCanceledException;
+import consulo.dataContext.DataContext;
+import consulo.disposer.Disposable;
+import consulo.disposer.Disposer;
+import consulo.document.Document;
+import consulo.document.FileDocumentManager;
+import consulo.language.editor.CommonDataKeys;
+import consulo.language.editor.WriteCommandAction;
+import consulo.language.psi.*;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.StubIndex;
 import consulo.language.psi.stub.StubIndexKey;
-import consulo.application.util.concurrent.AppExecutorUtil;
+import consulo.module.Module;
+import consulo.module.ModuleManager;
+import consulo.project.DumbService;
+import consulo.project.Project;
+import consulo.ui.ModalityState;
 import consulo.ui.ex.awt.UIUtil;
-import org.jdom.Element;
-import org.jdom.input.SAXBuilder;
+import consulo.undoRedo.CommandProcessor;
+import consulo.util.dataholder.Key;
+import consulo.util.dataholder.UserDataHolder;
+import consulo.util.io.FileUtil;
+import consulo.util.jdom.JDOMUtil;
+import consulo.util.lang.EmptyRunnable;
+import consulo.util.lang.Pair;
+import consulo.util.lang.StringUtil;
+import consulo.virtualFileSystem.VirtualFile;
+import consulo.virtualFileSystem.VirtualFileManager;
+import consulo.virtualFileSystem.VirtualFileWithId;
+import consulo.virtualFileSystem.util.VirtualFileUtil;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import org.jdom.Element;
+import org.jdom.input.SAXBuilder;
+import org.rust.experiments.RsExperiments;
 
 import java.io.ByteArrayInputStream;
 import java.lang.ref.SoftReference;
-import org.rust.experiments.RsExperiments;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -106,7 +67,6 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import consulo.ui.ex.awt.TextFieldWithBrowseButton;
 
 /**
  * Utility methods for working with the platform API.
@@ -133,7 +93,9 @@ public final class OpenApiUtil {
         return ApplicationManager.getApplication().isInternal();
     }
 
-    public static boolean isUnderDarkTheme() { return consulo.ui.ex.awt.UIUtil.isUnderDarkTheme(); }
+    public static boolean isUnderDarkTheme() {
+        return UIUtil.isUnderDarkTheme();
+    }
 
     // --- Write command actions ---
 
@@ -146,9 +108,9 @@ public final class OpenApiUtil {
      * @param command     the write action to perform
      */
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                               @Nonnull String commandName,
-                                               @Nonnull PsiFile[] files,
-                                               @Nonnull Supplier<T> command) {
+                                              @Nonnull String commandName,
+                                              @Nonnull PsiFile[] files,
+                                              @Nonnull Supplier<T> command) {
         return WriteCommandAction.writeCommandAction(project)
             .withName(commandName)
             .compute(command::get);
@@ -158,8 +120,8 @@ public final class OpenApiUtil {
      * Overload without files parameter.
      */
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                               @Nonnull String commandName,
-                                               @Nonnull Supplier<T> command) {
+                                              @Nonnull String commandName,
+                                              @Nonnull Supplier<T> command) {
         return runWriteCommandAction(project, commandName, new PsiFile[0], command);
     }
 
@@ -167,9 +129,12 @@ public final class OpenApiUtil {
      * Overload accepting a Runnable (void action) without files parameter.
      */
     public static void runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull String commandName,
-                                              @Nonnull Runnable command) {
-        runWriteCommandAction(project, commandName, new PsiFile[0], () -> { command.run(); return null; });
+                                             @Nonnull String commandName,
+                                             @Nonnull Runnable command) {
+        runWriteCommandAction(project, commandName, new PsiFile[0], () -> {
+            command.run();
+            return null;
+        });
     }
 
     /**
@@ -191,12 +156,12 @@ public final class OpenApiUtil {
     // --- Recursion guard ---
 
     @Nullable
-    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Computable<T> block, boolean memoize) {
+    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Supplier<T> block, boolean memoize) {
         return RecursionManager.doPreventingRecursion(key, memoize, block);
     }
 
     @Nullable
-    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Computable<T> block) {
+    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Supplier<T> block) {
         return recursionGuard(key, block, true);
     }
 
@@ -240,7 +205,9 @@ public final class OpenApiUtil {
     }
 
     public static void checkIsSmartMode(@Nonnull Project project) {
-        if (DumbService.getInstance(project).isDumb()) throw IndexNotReadyException.create();
+        if (DumbService.getInstance(project).isDumb()) {
+            throw IndexNotReadyException.create();
+        }
     }
 
     public static void checkCommitIsNotInProgress(@Nonnull Project project) {
@@ -378,7 +345,8 @@ public final class OpenApiUtil {
     public static Element elementFromXmlString(@Nonnull String xml) {
         try {
             return new SAXBuilder().build(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).getRootElement();
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
@@ -411,14 +379,15 @@ public final class OpenApiUtil {
                 (Callable<T>) callable::get,
                 ProgressManager.getInstance().getProgressIndicator()
             );
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
     public static <T> T computeWithCancelableProgress(@Nonnull Project project,
-                                                       @Nonnull String title,
-                                                       @Nonnull Supplier<T> supplier) {
+                                                      @Nonnull String title,
+                                                      @Nonnull Supplier<T> supplier) {
         if (isUnitTestMode()) {
             return supplier.get();
         }
@@ -426,14 +395,15 @@ public final class OpenApiUtil {
             return ProgressManager.getInstance().runProcessWithProgressSynchronously(
                 (ThrowableComputable<T, Exception>) supplier::get, title, true, project
             );
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
     public static boolean runWithCancelableProgress(@Nonnull Project project,
-                                                     @Nonnull String title,
-                                                     @Nonnull Runnable process) {
+                                                    @Nonnull String title,
+                                                    @Nonnull Runnable process) {
         if (isUnitTestMode()) {
             process.run();
             return true;
@@ -446,7 +416,9 @@ public final class OpenApiUtil {
     @Nonnull
     public static <T> T getOrPut(@Nonnull UserDataHolder holder, @Nonnull Key<T> key, @Nonnull Supplier<T> defaultValue) {
         T data = holder.getUserData(key);
-        if (data != null) return data;
+        if (data != null) {
+            return data;
+        }
         T value = defaultValue.get();
         holder.putUserData(key, value);
         return value;
@@ -468,8 +440,10 @@ public final class OpenApiUtil {
 
     public static <T> T runReadActionInSmartMode(@Nonnull DumbService dumbService, @Nonnull Supplier<T> action) {
         ProgressManager.checkCanceled();
-        if (dumbService.getProject().isDisposed()) throw new ProcessCanceledException();
-        return dumbService.runReadActionInSmartMode((Computable<T>) () -> {
+        if (dumbService.getProject().isDisposed()) {
+            throw new ProcessCanceledException();
+        }
+        return dumbService.runReadActionInSmartMode(() -> {
             ProgressManager.checkCanceled();
             return action.get();
         });
@@ -485,7 +459,8 @@ public final class OpenApiUtil {
         indicator.checkCanceled();
         if (isUnitTestMode() && ApplicationManager.getApplication().isReadAccessAllowed()) {
             return action.apply(indicator);
-        } else {
+        }
+        else {
             checkReadAccessNotAllowed();
         }
         @SuppressWarnings("unchecked")
@@ -501,7 +476,8 @@ public final class OpenApiUtil {
                 // wait for write action to complete
                 ApplicationManager.getApplication().runReadAction(EmptyRunnable.getInstance());
             }
-        } while (!success);
+        }
+        while (!success);
         return result[0];
     }
 
@@ -524,7 +500,9 @@ public final class OpenApiUtil {
                     indicator.cancel();
                 }
             }, listenerDisposable);
-            if (indicator.isCanceled()) return false;
+            if (indicator.isCanceled()) {
+                return false;
+            }
             ProgressManager.getInstance().runProcess(action, indicator);
         }
         catch (ProcessCanceledException e) {
@@ -542,13 +520,15 @@ public final class OpenApiUtil {
 
     @Nonnull
     public static <T> T computeInReadActionWithWriteActionPriority(@Nonnull ProgressIndicator indicator,
-                                                                    @Nonnull Supplier<T> action) {
+                                                                   @Nonnull Supplier<T> action) {
         @SuppressWarnings("unchecked")
         T[] result = (T[]) new Object[1];
         boolean success = runInReadActionWithWriteActionPriority(indicator, () -> {
             result[0] = action.get();
         });
-        if (!success) throw new ProcessCanceledException();
+        if (!success) {
+            throw new ProcessCanceledException();
+        }
         return result[0];
     }
 
@@ -603,9 +583,13 @@ public final class OpenApiUtil {
     @Nullable
     public static PsiElement getElementUnderCaretInEditor(@Nonnull DataContext context) {
         PsiFile psiFile = getPsiFile(context);
-        if (psiFile == null) return null;
+        if (psiFile == null) {
+            return null;
+        }
         Editor editor = getEditor(context);
-        if (editor == null) return null;
+        if (editor == null) {
+            return null;
+        }
         return psiFile.findElementAt(editor.getCaretModel().getOffset());
     }
 
@@ -624,7 +608,9 @@ public final class OpenApiUtil {
         RsExperiments.CRATES_LOCAL_INDEX
     );
 
-    /** Per-session overrides set through {@link #setFeatureEnabled}. */
+    /**
+     * Per-session overrides set through {@link #setFeatureEnabled}.
+     */
     private static final ConcurrentMap<String, Boolean> FEATURE_OVERRIDES = new ConcurrentHashMap<>();
 
     /**
@@ -633,11 +619,17 @@ public final class OpenApiUtil {
      */
     public static boolean isFeatureEnabled(@Nonnull String featureId) {
         Boolean override = FEATURE_OVERRIDES.get(featureId);
-        if (override != null) return override;
+        if (override != null) {
+            return override;
+        }
 
         String value = System.getProperty(featureId);
-        if ("true".equals(value)) return true;
-        if ("false".equals(value)) return false;
+        if ("true".equals(value)) {
+            return true;
+        }
+        if ("false".equals(value)) {
+            return false;
+        }
 
         return ENABLED_BY_DEFAULT_FEATURES.contains(featureId);
     }
@@ -654,7 +646,8 @@ public final class OpenApiUtil {
         }
         try {
             return action.get();
-        } finally {
+        }
+        finally {
             for (Map.Entry<String, Boolean> entry : currentValues.entrySet()) {
                 setFeatureEnabled(entry.getKey(), entry.getValue());
             }
@@ -668,9 +661,9 @@ public final class OpenApiUtil {
      * If stored dependency equals dependency, then returns stored result without invoking provider.
      */
     public static <T, D> T getCachedOrCompute(@Nonnull UserDataHolder dataHolder,
-                                               @Nonnull Key<SoftReference<consulo.util.lang.Pair<T, D>>> key,
-                                               @Nonnull D dependency,
-                                               @Nonnull Supplier<T> provider) {
+                                              @Nonnull Key<SoftReference<consulo.util.lang.Pair<T, D>>> key,
+                                              @Nonnull D dependency,
+                                              @Nonnull Supplier<T> provider) {
         SoftReference<consulo.util.lang.Pair<T, D>> ref = dataHolder.getUserData(key);
         if (ref != null) {
             consulo.util.lang.Pair<T, D> oldResult = ref.get();
@@ -689,12 +682,13 @@ public final class OpenApiUtil {
      * Intended to be invoked from EDT.
      */
     public static <R> void nonBlocking(@Nonnull Project project,
-                                        @Nonnull Supplier<R> block,
-                                        @Nonnull Consumer<R> uiContinuation) {
+                                       @Nonnull Supplier<R> block,
+                                       @Nonnull Consumer<R> uiContinuation) {
         if (isUnitTestMode()) {
             R result = block.get();
             uiContinuation.accept(result);
-        } else {
+        }
+        else {
             ReadAction.nonBlocking((Callable<R>) block::get)
                 .inSmartMode(project)
                 .expireWith(RsPluginDisposable.getInstance(project))

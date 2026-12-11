@@ -6,11 +6,9 @@
 package org.rust.openapiext;
 
 import consulo.document.Document;
-import consulo.configurable.Configurable;
 import consulo.application.progress.ProgressIndicator;
 import consulo.project.DumbService;
 import consulo.project.Project;
-import consulo.application.util.function.Computable;
 import consulo.util.dataholder.Key;
 import consulo.util.lang.Pair;
 import consulo.util.dataholder.UserDataHolder;
@@ -59,11 +57,11 @@ public final class OpenApiExtUtil {
     }
 
 
-    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Computable<T> block, boolean memoize) {
+    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Supplier<T> block, boolean memoize) {
         return OpenApiUtil.recursionGuard(key, block, memoize);
     }
 
-    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Computable<T> block) {
+    public static <T> T recursionGuard(@Nonnull Object key, @Nonnull Supplier<T> block) {
         return OpenApiUtil.recursionGuard(key, block);
     }
 

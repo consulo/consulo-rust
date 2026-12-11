@@ -12,7 +12,6 @@ import consulo.language.psi.scope.EverythingGlobalScope;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.StubIndex;
 import consulo.language.psi.stub.StubIndexKey;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.search.FindSymbolParameters;
 import consulo.language.psi.stub.IdFilter;
 import jakarta.annotation.Nonnull;
@@ -23,7 +22,8 @@ import org.rust.lang.core.psi.ext.RsNamedElement;
 import org.rust.lang.core.psi.ext.RsQualifiedNamedElement;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 import org.rust.openapiext.OpenApiUtil;
-import consulo.content.scope.SearchScope;
+
+import java.util.function.Predicate;
 
 public abstract class RsNavigationContributorBase<T extends NavigationItem & RsNamedElement>
     implements ChooseByNameContributorEx {
@@ -41,7 +41,7 @@ public abstract class RsNavigationContributorBase<T extends NavigationItem & RsN
     }
 
     @Override
-    public void processNames(@Nonnull Processor<String> processor, @Nonnull consulo.content.scope.SearchScope scope, @Nullable IdFilter filter) {
+    public void processNames(@Nonnull Predicate<String> processor, @Nonnull consulo.content.scope.SearchScope scope, @Nullable IdFilter filter) {
         checkFilter(filter);
         StubIndex.getInstance().processAllKeys(
             indexKey,
@@ -52,7 +52,7 @@ public abstract class RsNavigationContributorBase<T extends NavigationItem & RsN
     }
 
     @Override
-    public void processElementsWithName(@Nonnull String name, @Nonnull Processor<NavigationItem> processor, @Nonnull FindSymbolParameters parameters) {
+    public void processElementsWithName(@Nonnull String name, @Nonnull Predicate<NavigationItem> processor, @Nonnull FindSymbolParameters parameters) {
         checkFilter(parameters.getIdFilter());
         GlobalSearchScope originScope = (GlobalSearchScope) parameters.getSearchScope();
         StubIndex.getInstance().processElements(
@@ -69,7 +69,7 @@ public abstract class RsNavigationContributorBase<T extends NavigationItem & RsN
                     ? RsElementUtil.contextualFile(macroCall).getOriginalFile().getVirtualFile()
                     : null;
                 if (macroVFile == null || originScope.contains(macroVFile)) {
-                    return processor.process(element);
+                    return processor.test(element);
                 } else {
                     return true;
                 }
