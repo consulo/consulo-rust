@@ -5,6 +5,7 @@
 
 package org.rust.ide.fixes;
 
+import consulo.navigation.NavigationRunner;
 import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
 import consulo.project.ui.notification.NotificationType;
 import consulo.project.Project;
@@ -107,7 +108,7 @@ public class AttachFileToModuleFix extends LocalQuickFixOnPsiElement {
         }
 
         OpenApiUtil.runWriteCommandAction(project, getText().get(), new consulo.language.psi.PsiFile[]{targetFile}, () -> {
-            insertModItem(modItem, targetFile).navigate(true);
+            NavigationRunner.navigate(project, insertModItem(modItem, targetFile), true);
             return null;
         });
     }

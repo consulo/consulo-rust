@@ -5,6 +5,7 @@
 
 package org.rust.toml;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.language.editor.action.GotoSuperActionHander;
 import consulo.codeEditor.Editor;
@@ -39,7 +40,7 @@ public class CargoTomlGotoSuperHandler implements GotoSuperActionHander {
     public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         NavigatablePsiElement target = gotoSuperTarget(project, file);
         if (target != null) {
-            target.navigate(true);
+            NavigationRunner.navigate(project, target, true);
         }
     }
 

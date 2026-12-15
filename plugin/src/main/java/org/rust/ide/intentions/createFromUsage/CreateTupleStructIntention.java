@@ -5,6 +5,7 @@
 
 package org.rust.ide.intentions.createFromUsage;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
@@ -116,7 +117,7 @@ public class CreateTupleStructIntention extends RsElementBaseIntentionAction<Cre
                 org.rust.openapiext.ui.Editor.moveCaretToOffset(editor, fields.get(0), fields.get(0).getTextOffset());
             }
         } else {
-            inserted.navigate(true);
+            NavigationRunner.navigate(inserted.getProject(), inserted, true);
         }
     }
 

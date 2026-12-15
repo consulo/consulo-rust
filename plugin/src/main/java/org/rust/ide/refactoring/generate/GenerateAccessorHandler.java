@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.generate;
 
+import consulo.navigation.NavigationRunner;
 import consulo.codeEditor.Editor;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -52,7 +53,7 @@ public abstract class GenerateAccessorHandler extends BaseGenerateHandler {
     ) {
         List<RsFunction> methods = generateAccessors(struct, implBlock, chosenFields, substitution, editor);
         if (methods != null && !methods.isEmpty()) {
-            methods.get(0).navigate(true);
+            NavigationRunner.navigate(struct.getProject(), methods.get(0), true);
         }
     }
 

@@ -5,6 +5,7 @@
 
 package org.rust.ide.fixes;
 
+import consulo.navigation.NavigationRunner;
 import consulo.language.editor.inspection.FileModifier;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
@@ -77,7 +78,7 @@ public class AddModuleFileFix extends RsQuickFixBase<RsModDeclItem> {
 
         var existing = element.getReference().resolve();
         if (existing != null) {
-            existing.getContainingFile().navigate(true);
+            NavigationRunner.navigate(project, existing.getContainingFile(), true);
             return;
         }
 
@@ -97,7 +98,7 @@ public class AddModuleFileFix extends RsQuickFixBase<RsModDeclItem> {
             default:
                 return;
         }
-        file.navigate(true);
+        NavigationRunner.navigate(project, file, true);
     }
 
     @Nonnull

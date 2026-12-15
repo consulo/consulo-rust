@@ -5,6 +5,11 @@
 
 package org.rust.lang.core.psi.light;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.language.impl.psi.LightElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
@@ -117,13 +122,14 @@ public abstract class RsLightElement<T extends RsElement> extends LightElement i
     }
 
     @Override
-    public void navigate(boolean requestFocus) {
-        if (origin instanceof Navigatable navigatable && navigatable.canNavigate()) navigatable.navigate(requestFocus);
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return origin instanceof Navigatable navigatable ? navigatable.navigateAsync() : Navigatable.noNavigation();
     }
 
     @Override
-    public boolean canNavigate() {
-        return origin instanceof Navigatable navigatable && navigatable.canNavigate();
+    @RequiredReadAction
+    public NavigateOptions calcNavigateOptions() {
+        return origin instanceof Navigatable navigatable ? navigatable.calcNavigateOptions() : NavigateOptions.NONE;
     }
 
     @Override

@@ -5,6 +5,7 @@
 
 package org.rust.ide.intentions.createFromUsage;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
@@ -406,7 +407,7 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
             }
             EditorExt.buildAndRunTemplate(editor, inserted, toBeReplaced);
         } else {
-            inserted.navigate(true);
+            NavigationRunner.navigate(inserted.getProject(), inserted, true);
         }
     }
 

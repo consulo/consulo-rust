@@ -5,6 +5,11 @@
 
 package org.rust.ide.structure;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.fileEditor.structureView.StructureViewTreeElement;
 import consulo.fileEditor.structureView.tree.TreeElement;
 import consulo.language.psi.PsiElement;
@@ -44,23 +49,14 @@ public class RsStructureViewElement implements StructureViewTreeElement {
     }
 
     @Override
-    public void navigate(boolean requestFocus) {
-        RsElement psi = getPsi();
-        if (psi instanceof Navigatable) {
-            ((Navigatable) psi).navigate(requestFocus);
-        }
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return Navigatable.navigationTo(request -> getPsi() instanceof Navigatable navigatable ? navigatable : null);
     }
 
     @Override
-    public boolean canNavigate() {
-        RsElement psi = getPsi();
-        return psi instanceof Navigatable && ((Navigatable) psi).canNavigate();
-    }
-
-    @Override
-    public boolean canNavigateToSource() {
-        RsElement psi = getPsi();
-        return psi instanceof Navigatable && ((Navigatable) psi).canNavigateToSource();
+    @RequiredReadAction
+    public NavigateOptions calcNavigateOptions() {
+        return getPsi() instanceof Navigatable navigatable ? navigatable.calcNavigateOptions() : NavigateOptions.NONE;
     }
 
     @Override

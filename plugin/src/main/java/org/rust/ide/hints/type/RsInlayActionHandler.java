@@ -5,6 +5,7 @@
 
 package org.rust.ide.hints.type;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.codeEditor.event.EditorMouseEvent;
 import consulo.language.editor.inlay.InlayActionHandler;
@@ -28,8 +29,8 @@ public class RsInlayActionHandler implements InlayActionHandler {
             return;
         }
         PsiElement element = pointerPayload.getPointer().getElement();
-        if (element instanceof Navigatable navigatable && navigatable.canNavigate()) {
-            navigatable.navigate(true);
+        if (element instanceof Navigatable navigatable) {
+            NavigationRunner.navigate(element.getProject(), navigatable, true);
         }
     }
 }

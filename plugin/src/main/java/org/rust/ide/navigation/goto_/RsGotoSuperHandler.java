@@ -5,6 +5,7 @@
 
 package org.rust.ide.navigation.goto_;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.language.editor.action.GotoSuperActionHander;
 import consulo.codeEditor.Editor;
@@ -53,10 +54,10 @@ public class RsGotoSuperHandler implements GotoSuperActionHander {
         if (targets.isEmpty()) {
             return;
         } else if (targets.size() == 1) {
-            targets.get(0).navigate(true);
+            NavigationRunner.navigate(project, targets.get(0), true);
         } else {
             // Several candidates: navigate to the first one
-            targets.get(0).navigate(true);
+            NavigationRunner.navigate(project, targets.get(0), true);
         }
     }
 

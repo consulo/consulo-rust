@@ -144,7 +144,7 @@ public class RustNewModuleBuilder implements NewModuleBuilder {
         consulo.virtualFileSystem.VirtualFile entry = sourceFiles.get(0);
         consulo.application.Application.get().invokeLater(() -> {
             if (!project.isDisposed() && entry.isValid()) {
-                consulo.fileEditor.FileEditorManager.getInstance(project).openFile(entry, true);
+                consulo.fileEditor.FileEditorManager.getInstance(project).openFileAsync(entry, true);
             }
         });
     }
