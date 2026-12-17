@@ -2,20 +2,19 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.introduceConstant;
 
-import org.rust.lang.core.psi.ext.impl.RsElementUtil;
-import consulo.dataContext.DataContext;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.dataContext.DataContext;
+import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.language.editor.refactoring.action.RefactoringActionHandler;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
+import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiParserFacade;
-import consulo.language.editor.refactoring.action.RefactoringActionHandler;
-import consulo.language.editor.refactoring.RefactoringBundle;
-import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -23,25 +22,37 @@ import org.rust.ide.refactoring.RsInPlaceVariableIntroducer;
 import org.rust.ide.refactoring.RsNameSuggestions;
 import org.rust.ide.refactoring.SuggestedNames;
 import org.rust.lang.core.imports.RsImportHelper;
-import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.RsBinaryExpr;
+import org.rust.lang.core.psi.RsConstant;
+import org.rust.lang.core.psi.RsExpr;
+import org.rust.lang.core.psi.RsLitExpr;
+import org.rust.lang.core.psi.RsPathExpr;
 import org.rust.lang.core.psi.ext.RsElement;
 import org.rust.lang.core.psi.ext.impl.RsConstantUtil;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.openapiext.NonBlockingUtil;
-import org.rust.openapiext.OpenApiUtil;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-import static org.rust.ide.refactoring.ExtraxtExpressionUtils.*;
-import static org.rust.ide.refactoring.ExtraxtExpressionUiUtils.*;
-import org.rust.lang.core.psi.impl.*;
+import static org.rust.ide.refactoring.ExtraxtExpressionUiUtils.showExpressionChooser;
+import static org.rust.ide.refactoring.ExtraxtExpressionUiUtils.showOccurrencesChooser;
+import static org.rust.ide.refactoring.ExtraxtExpressionUtils.findCandidateExpressionsToExtract;
+import static org.rust.ide.refactoring.ExtraxtExpressionUtils.findOccurrences;
 
 public class RsIntroduceConstantHandler implements RefactoringActionHandler {
-
     @Override
     public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file, @Nullable DataContext dataContext) {
-        if (!(file instanceof RsFile)) return;
-        List<RsExpr> exprs = findCandidateExpressionsToExtract(editor, (RsFile) file);
+        if (!(file instanceof RsFile rsFile)) return;
+        List<RsExpr> exprs = findCandidateExpressionsToExtract(editor, rsFile);
 
         // isExtractable uses resolve, so we must not call it from EDT
         NonBlockingUtil.nonBlocking(
@@ -97,8 +108,8 @@ public class RsIntroduceConstantHandler implements RefactoringActionHandler {
             PsiElement resolved = pathExpr.getPath().getReference() != null
                 ? pathExpr.getPath().getReference().resolve()
                 : null;
-            if (resolved instanceof RsConstant) {
-                return RsConstantUtil.isConst((RsConstant) resolved);
+            if (resolved instanceof RsConstant constant) {
+                return RsConstantUtil.isConst(constant);
             }
             return false;
         }
@@ -156,7 +167,7 @@ public class RsIntroduceConstantHandler implements RefactoringActionHandler {
         RsConstant constant = factory.createConstant(name, expr);
 
         String finalName = name;
-        org.rust.openapiext.OpenApiUtil.runWriteCommandAction(project, RefactoringBundle.message("introduce.constant.title"), () -> {
+        org.rust.openapiext.OpenApiUtil.runWriteCommandAction(project, RefactoringLocalize.introduceConstantTitle(), () -> {
             PsiElement newline = PsiParserFacade.getInstance(project).createWhiteSpaceFromText("\n");
             PsiElement context = candidate.getParent();
             RsConstant insertedConstant = (RsConstant) context.addBefore(constant, candidate.getAnchor());

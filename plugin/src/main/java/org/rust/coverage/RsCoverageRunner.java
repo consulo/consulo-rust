@@ -2,13 +2,12 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.coverage;
 
+import consulo.application.Application;
 import consulo.execution.coverage.CoverageEngine;
 import consulo.execution.coverage.CoverageRunner;
 import consulo.execution.coverage.CoverageSuite;
-import consulo.application.ApplicationManager;
 import consulo.logging.Logger;
 import consulo.application.progress.ProgressManager;
 import consulo.execution.coverage.data.CoverageLine;
@@ -18,9 +17,9 @@ import consulo.execution.coverage.data.CoverageProjectDataImpl;
 import consulo.execution.coverage.data.CoverageUnit;
 import consulo.execution.coverage.data.LineStatus;
 import consulo.annotation.component.ExtensionImpl;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 
 import java.io.File;
 import java.io.IOException;
@@ -64,10 +63,10 @@ public class RsCoverageRunner extends CoverageRunner {
         if (!(baseCoverageSuite instanceof RsCoverageSuite)) return null;
         RsCoverageSuite rsSuite = (RsCoverageSuite) baseCoverageSuite;
         try {
-            if (ApplicationManager.getApplication().isDispatchThread()) {
+            if (Application.get().isDispatchThread()) {
                 return org.rust.openapiext.OpenApiUtil.computeWithCancelableProgress(
                     rsSuite.getProject(),
-                    RsBundle.message("progress.title.loading.coverage.data"),
+                    RustLocalize.progressTitleLoadingCoverageData(),
                     () -> {
                         try {
                             return readProjectData(sessionDataFile, rsSuite);

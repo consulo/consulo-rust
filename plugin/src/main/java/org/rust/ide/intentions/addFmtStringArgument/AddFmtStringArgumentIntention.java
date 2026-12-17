@@ -2,48 +2,56 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.intentions.addFmtStringArgument;
 
-import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.ui.annotation.RequiredUIAccess;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.intentions.util.macros.IntentionInMacroUtil;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.lang.core.macros.MacroExpansionContextUtil;
-import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.MacroBraces;
+import org.rust.lang.core.psi.RsElementTypes;
+import org.rust.lang.core.psi.RsExpr;
+import org.rust.lang.core.psi.RsFormatMacroArg;
+import org.rust.lang.core.psi.RsFormatMacroArgument;
+import org.rust.lang.core.psi.RsLitExpr;
+import org.rust.lang.core.psi.RsMacroCall;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.ext.impl.RsMacroCallUtil;
+import org.rust.lang.core.psi.impl.RsExpressionCodeFragment;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.ui.EditorExt;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.rust.lang.core.psi.ext.impl.RsMacroCallUtil;
-import consulo.localize.LocalizeValue;
-import consulo.undoRedo.CommandProcessor;
-import org.rust.lang.core.psi.MacroBraces;
-import org.rust.openapiext.ui.EditorExt;
-import org.rust.lang.core.psi.impl.*;
 
 public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<AddFmtStringArgumentIntention.Context> {
-
     @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.add.format.string.argument"));
-        }
+    public LocalizeValue getText() {
+        return RustLocalize.intentionNameAddFormatStringArgument();
+    }
 
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
+    public LocalizeValue getFamilyName() {
         return getText();
-        }
+    }
 
     @Override
     @Nonnull
@@ -99,6 +107,7 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
     }
 
     @Override
+    @RequiredUIAccess
     public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull Context ctx) {
         RsElement macroCallExpr = (RsElement) ctx.macroCall.getParent();
         if (macroCallExpr == null) return;
@@ -131,6 +140,7 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
         }
     }
 
+    @RequiredUIAccess
     private void addFmtStringArgument(
         @Nonnull Project project,
         @Nonnull Editor editor,
@@ -190,21 +200,19 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
             newArgs.addAll(newArgsAfterLiteral);
         }
 
-        org.rust.lang.core.psi.MacroBraces bracesKind = RsMacroCallUtil.getBracesKind(macroCall);
+        MacroBraces bracesKind = RsMacroCallUtil.getBracesKind(macroCall);
         if (bracesKind == null) return;
         RsMacroCall newMacroCall = psiFactory.createMacroCall(
-            org.rust.lang.core.macros.MacroExpansionContextUtil.getExpansionContext(macroCall),
+            MacroExpansionContextUtil.getExpansionContext(macroCall),
             bracesKind,
             RsMacroCallUtil.getMacroName(macroCall),
             newArgs.toArray(new String[0])
         );
 
-        String text = getText().get();
-        project.getService(consulo.undoRedo.CommandProcessor.class);
-        OpenApiUtil.runWriteCommandAction(project, text, () -> {
+        OpenApiUtil.runWriteCommandAction(project, getText(), () -> {
             IntentionInMacroUtil.finishActionInMacroExpansionCopy(editor);
             RsMacroCall inserted = (RsMacroCall) macroCall.replace(newMacroCall);
-            org.rust.openapiext.ui.EditorExt.moveCaretToOffset(editor, inserted, editor.getCaretModel().getOffset() + newPlaceholder.length());
+            EditorExt.moveCaretToOffset(editor, inserted, editor.getCaretModel().getOffset() + newPlaceholder.length());
         });
     }
 
@@ -217,7 +225,6 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
         "format", "write", "writeln", "print", "println", "eprint", "eprintln", "format_args"
     ));
 
-    
     @Nonnull
     public static String CODE_FRAGMENT_TEXT = "";
 }

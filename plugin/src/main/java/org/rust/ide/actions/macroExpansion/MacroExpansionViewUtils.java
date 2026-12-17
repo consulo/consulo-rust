@@ -2,33 +2,34 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.actions.macroExpansion;
 
-import consulo.language.editor.highlight.HighlighterFactory;
 import consulo.application.ReadAction;
 import consulo.codeEditor.Editor;
-import consulo.codeEditor.EditorFactory;
 import consulo.codeEditor.EditorEx;
+import consulo.codeEditor.EditorFactory;
 import consulo.codeEditor.EditorHighlighter;
-import consulo.project.Project;
-import consulo.ui.ex.popup.JBPopupFactory;
+import consulo.ide.impl.idea.ui.popup.PopupPositionManager;
+import consulo.language.codeStyle.CodeStyleManager;
+import consulo.language.editor.highlight.HighlighterFactory;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.codeStyle.CodeStyleManager;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import consulo.ui.ex.awt.util.ScreenUtil;
-import consulo.ide.impl.idea.ui.popup.PopupPositionManager;
-import consulo.document.util.DocumentUtil;
+import consulo.ui.ex.popup.JBPopupFactory;
 import org.rust.RsBundle;
 import org.rust.lang.RsFileType;
 import org.rust.lang.core.macros.MacroExpansion;
 import org.rust.lang.core.macros.RsExpandedElementUtil;
 import org.rust.lang.core.macros.errors.GetMacroExpansionError;
+import org.rust.lang.core.psi.RsPsiManager;
+import org.rust.lang.core.psi.ext.RsPossibleMacroCall;
+import org.rust.lang.core.psi.ext.impl.RsPossibleMacroCallKind;
+import org.rust.lang.core.psi.ext.impl.RsPossibleMacroCallUtil;
 import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.lang.core.psi.impl.RsProcMacroPsiUtil;
 import org.rust.lang.core.psi.impl.RsPsiFactory;
-import org.rust.lang.core.psi.RsPsiManager;
-import org.rust.lang.core.psi.ext.*;
 import org.rust.openapiext.OpenApiUtil;
 import org.rust.stdext.RsResult;
 
@@ -36,11 +37,6 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.Collection;
 import java.util.stream.Collectors;
-import consulo.codeEditor.EditorSettings;
-import consulo.document.Document;
-import consulo.ui.ex.popup.JBPopup;
-import consulo.undoRedo.util.UndoUtil;
-import org.rust.lang.core.psi.ext.impl.*;
 
 /** Utility class for macro expansion view operations. */
 public final class MacroExpansionViewUtils {
@@ -56,12 +52,10 @@ public final class MacroExpansionViewUtils {
         RsPossibleMacroCall ctx,
         boolean expandRecursively
     ) {
-        String progressTitle = RsBundle.message(
-            "progress.title.choice.recursive.single.step.expansion.progress",
-            expandRecursively ? 0 : 1
-        );
-        return OpenApiUtil.computeWithCancelableProgress(project, progressTitle, () ->
-            ReadAction.compute(() -> expandMacroForView(ctx, expandRecursively))
+        return OpenApiUtil.computeWithCancelableProgress(
+            project,
+            RustLocalize.progressTitleChoiceRecursiveSingleStepExpansionProgress(expandRecursively ? 0 : 1),
+            () -> ReadAction.compute(() -> expandMacroForView(ctx, expandRecursively))
         );
     }
 

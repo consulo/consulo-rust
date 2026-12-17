@@ -2,11 +2,12 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.openapiext;
 
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.document.Document;
 import consulo.application.progress.ProgressIndicator;
+import consulo.localize.LocalizeValue;
 import consulo.project.DumbService;
 import consulo.project.Project;
 import consulo.util.dataholder.Key;
@@ -66,9 +67,9 @@ public final class OpenApiExtUtil {
     }
 
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                               @Nonnull String commandName,
+                                               @Nonnull LocalizeValue commandName,
                                                @Nonnull PsiFile[] files,
-                                               @Nonnull Supplier<T> command) {
+                                               @Nonnull @RequiredWriteAction Supplier<T> command) {
         return OpenApiUtil.runWriteCommandAction(project, commandName, files, command);
     }
 

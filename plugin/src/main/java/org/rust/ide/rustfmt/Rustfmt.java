@@ -2,47 +2,41 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.rustfmt;
 
-import org.rust.cargo.toolchain.RsToolchainLocator;
-import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import consulo.application.ReadAction;
+import consulo.disposer.Disposable;
+import consulo.document.Document;
 import consulo.execution.configuration.EnvironmentVariablesData;
 import consulo.process.cmd.GeneralCommandLine;
-import consulo.process.util.ProcessOutput;
-import consulo.project.ui.notification.NotificationType;
-import consulo.disposer.Disposable;
-import consulo.application.ReadAction;
-import consulo.document.Document;
-import consulo.project.Project;
-import consulo.virtualFileSystem.VirtualFile;
 import consulo.process.cmd.ParametersListUtil;
-import consulo.util.lang.StringUtil;
+import consulo.process.util.ProcessOutput;
+import consulo.project.Project;
+import consulo.project.ui.notification.NotificationType;
+import consulo.rust.localize.RustLocalize;
+import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 import org.rust.cargo.api.model.CargoProject;
 import org.rust.cargo.api.settings.RsProjectSettingsServiceUtil;
+import org.rust.cargo.api.toolchain.RustChannel;
 import org.rust.cargo.api.workspace.CargoWorkspace.Edition;
-import org.rust.cargo.runconfig.command.CargoCommandConfiguration;
 import org.rust.cargo.toolchain.CargoCommandLine;
 import org.rust.cargo.toolchain.RsToolchainBase;
-import org.rust.cargo.api.toolchain.RustChannel;
+import org.rust.cargo.toolchain.RsToolchainLocator;
+import org.rust.cargo.toolchain.tools.Cargo;
+import org.rust.cargo.toolchain.tools.RustupComponent;
 import org.rust.ide.actions.RustfmtEditSettingsAction;
-import org.rust.notifications.NotificationUtils;
-import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 import org.rust.lang.core.psi.impl.RsFile;
-import org.rust.openapiext.*;
+import org.rust.notifications.NotificationUtils;
+import org.rust.openapiext.CommandLineExt;
+import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.RsProcessExecutionException;
 import org.rust.stdext.RsResult;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import consulo.document.FileDocumentManager;
-import consulo.language.psi.PsiFile;
-import org.rust.cargo.api.settings.RustfmtProjectSettingsService;
-import org.rust.openapiext.OpenApiUtil;
-import org.rust.cargo.toolchain.tools.Cargo;
-import org.rust.cargo.toolchain.tools.RustupComponent;
 
 public class Rustfmt extends RustupComponent {
 
@@ -61,7 +55,7 @@ public class Rustfmt extends RustupComponent {
         if (result instanceof RsResult.Err) {
             RsProcessExecutionException err = ((RsResult.Err<ProcessOutput, RsProcessExecutionException>) result).getErr();
             showRustfmtError(err, project);
-            if (org.rust.openapiext.OpenApiUtil.isUnitTestMode()) throw new RuntimeException(err);
+            if (OpenApiUtil.isUnitTestMode()) throw new RuntimeException(err);
             return null;
         }
         String stdout = ((RsResult.Ok<ProcessOutput, RsProcessExecutionException>) result).getOk().getStdout();
@@ -130,7 +124,7 @@ public class Rustfmt extends RustupComponent {
         addArgument(cleanArguments, "edition", () -> {
             if (cargoProject.getRustcInfo() == null || cargoProject.getRustcInfo().getVersion() == null) return null;
             Edition edition = ReadAction.compute(() -> {
-                consulo.language.psi.PsiFile psiFile = org.rust.openapiext.OpenApiUtil.toPsiFile(file, project);
+                consulo.language.psi.PsiFile psiFile = OpenApiUtil.toPsiFile(file, project);
                 if (psiFile != null) {
                     return RsElementUtil.getEdition(psiFile);
                 }
@@ -170,9 +164,9 @@ public class Rustfmt extends RustupComponent {
         );
 
         String finalToolchain = toolchain;
-        return org.rust.openapiext.OpenApiUtil.computeWithCancelableProgress(
+        return OpenApiUtil.computeWithCancelableProgress(
             project,
-            RsBundle.message("progress.title.reformatting.cargo.project.with.rustfmt"),
+            RustLocalize.progressTitleReformattingCargoProjectWithRustfmt(),
             () -> {
                 RsToolchainBase tc = RsToolchainLocator.getToolchain(project);
                 if (tc == null) return new RsResult.Ok<Void, RsProcessExecutionException>(null);
@@ -208,7 +202,7 @@ public class Rustfmt extends RustupComponent {
 
     @Nullable
     private static Path findConfigPathRecursively(VirtualFile directory, Path stopAt) {
-        Path path = org.rust.openapiext.OpenApiUtil.getPathAsPath(directory);
+        Path path = OpenApiUtil.getPathAsPath(directory);
         if (!path.startsWith(stopAt) || path.equals(stopAt)) return null;
         for (VirtualFile child : directory.getChildren()) {
             if (CONFIG_FILES.contains(child.getName())) return path;
@@ -221,13 +215,13 @@ public class Rustfmt extends RustupComponent {
         if (message == null) message = "";
         message = message.trim();
         if (!message.isEmpty()) {
-            String html = "<html>" + org.rust.openapiext.OpenApiUtil.getEscaped(message).replace("\n", "<br>") + "</html>";
+            String html = "<html>" + OpenApiUtil.getEscaped(message).replace("\n", "<br>") + "</html>";
             NotificationUtils.showBalloon(
                 project,
-                RsBundle.message("notification.title.rustfmt"),
+                RustLocalize.notificationTitleRustfmt().get(),
                 html,
                 NotificationType.ERROR,
-                new RustfmtEditSettingsAction(RsBundle.message("action.show.settings.text")),
+                new RustfmtEditSettingsAction(RustLocalize.actionShowSettingsText()),
                 null
             );
         }

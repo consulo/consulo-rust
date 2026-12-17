@@ -2,24 +2,15 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.openapiext;
 
-import consulo.dataContext.DataContext;
-import consulo.document.Document;
-import consulo.codeEditor.Editor;
-import consulo.application.progress.ProgressIndicator;
-import consulo.project.Project;
-import consulo.virtualFileSystem.VirtualFile;
-import consulo.language.psi.PsiElement;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.language.psi.PsiFile;
-import consulo.language.psi.SmartPsiElementPointer;
-import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-
-import java.nio.file.Path;
-import java.util.function.Supplier;
 import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import jakarta.annotation.Nonnull;
+
+import java.util.function.Supplier;
 
 /**
  * Bridge class delegating to {@link OpenApiUtil}.
@@ -29,32 +20,26 @@ public final class CommandUtil {
     }
 
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                               @Nonnull String commandName,
+                                               @Nonnull LocalizeValue commandName,
                                                @Nonnull PsiFile[] files,
-                                               @Nonnull Supplier<T> command) {
+                                               @Nonnull @RequiredWriteAction Supplier<T> command) {
         return OpenApiUtil.runWriteCommandAction(project, commandName, files, command);
     }
 
     public static void runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull String commandName,
-                                              @Nonnull Runnable command) {
+                                              @Nonnull LocalizeValue commandName,
+                                              @Nonnull @RequiredWriteAction Runnable command) {
         OpenApiUtil.runWriteCommandAction(project, commandName, new PsiFile[0], () -> { command.run(); return null; });
     }
 
     public static void runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull consulo.localize.LocalizeValue commandName,
-                                              @Nonnull Runnable command) {
-        runWriteCommandAction(project, commandName.get(), command);
-    }
-
-    public static void runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull String commandName,
+                                              @Nonnull LocalizeValue commandName,
                                               @Nonnull PsiFile file,
-                                              @Nonnull Runnable command) {
+                                              @Nonnull @RequiredWriteAction Runnable command) {
         OpenApiUtil.runWriteCommandAction(project, commandName, new PsiFile[]{file}, () -> { command.run(); return null; });
     }
 
-    public static void runUndoTransparentWriteCommandAction(@Nonnull Project project, @Nonnull Runnable command) {
+    public static void runUndoTransparentWriteCommandAction(@Nonnull Project project, @Nonnull @RequiredWriteAction Runnable command) {
         OpenApiUtil.runUndoTransparentWriteCommandAction(project, command);
     }
 

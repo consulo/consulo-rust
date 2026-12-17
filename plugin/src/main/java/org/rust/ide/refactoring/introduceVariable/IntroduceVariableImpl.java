@@ -2,10 +2,10 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.introduceVariable;
 
 import consulo.codeEditor.Editor;
+import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
 import consulo.language.psi.PsiDocumentManager;
@@ -44,7 +44,7 @@ public final class IntroduceVariableImpl {
         @Nonnull Editor editor,
         @Nonnull RsExpr expr,
         boolean postfixLet,
-         @Nonnull String commandName
+        @Nonnull LocalizeValue commandName
     ) {
         if (!expr.isValid()) return;
         List<RsExpr> occurrences = findOccurrences(expr);
@@ -74,11 +74,7 @@ public final class IntroduceVariableImpl {
             this.suggestedNames = RsNameSuggestions.suggestedNames(chosenExpr);
         }
 
-        void replaceElementForAllExpr(
-            @Nonnull List<RsExpr> exprs,
-            boolean postfixLet,
-             @Nonnull String commandName
-        ) {
+        void replaceElementForAllExpr(@Nonnull List<RsExpr> exprs, boolean postfixLet, @Nonnull LocalizeValue commandName) {
             PsiElement anchor = findAnchor(exprs, chosenExpr);
             if (anchor == null) return;
             List<RsExpr> sortedExprs = new ArrayList<>(exprs);

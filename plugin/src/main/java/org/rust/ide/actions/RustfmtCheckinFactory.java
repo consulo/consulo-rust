@@ -2,40 +2,37 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.actions;
 
-import consulo.module.extension.ModuleExtensionHelper;
-import consulo.rust.module.extension.RustModuleExtension;
-import org.rust.cargo.toolchain.RsToolchainLocator;
+import com.intellij.openapi.vcs.changes.ui.BooleanCommitOption;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.CommonBundle;
+import consulo.component.ProcessCanceledException;
 import consulo.document.Document;
 import consulo.document.FileDocumentManager;
-import consulo.component.ProcessCanceledException;
+import consulo.localize.LocalizeValue;
+import consulo.module.extension.ModuleExtensionHelper;
+import consulo.platform.base.localize.CommonLocalize;
 import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.rust.module.extension.RustModuleExtension;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.awt.Messages;
-
-import consulo.util.lang.StringUtil;
-import consulo.versionControlSystem.checkin.CheckinProjectPanel;
+import consulo.ui.ex.awt.UIUtil;
 import consulo.versionControlSystem.change.CommitContext;
 import consulo.versionControlSystem.change.CommitExecutor;
-import com.intellij.openapi.vcs.changes.ui.BooleanCommitOption;
 import consulo.versionControlSystem.checkin.CheckinHandler;
 import consulo.versionControlSystem.checkin.CheckinHandler.ReturnResult;
 import consulo.versionControlSystem.checkin.CheckinHandlerFactory;
+import consulo.versionControlSystem.checkin.CheckinProjectPanel;
 import consulo.versionControlSystem.ui.RefreshableOnComponent;
 import consulo.virtualFileSystem.VirtualFile;
-import consulo.util.lang.function.PairConsumer;
-import consulo.ui.ex.awt.UIUtil;
 import jakarta.annotation.Nonnull;
-import org.rust.RsBundle;
 import org.rust.cargo.api.model.CargoProject;
+import org.rust.cargo.project.model.CargoProjectLocator;
 import org.rust.cargo.project.model.CargoProjectServiceUtil;
-import org.rust.cargo.api.settings.RsProjectSettingsServiceUtil;
-import org.rust.cargo.runconfig.command.CargoCommandConfiguration;
-import org.rust.ide.rustfmt.Rustfmt;
+import org.rust.cargo.toolchain.RsToolchainLocator;
 import org.rust.cargo.toolchain.tools.Rustup;
+import org.rust.ide.rustfmt.Rustfmt;
 import org.rust.ide.settings.RsVcsConfiguration;
 import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.openapiext.OpenApiUtil;
@@ -58,12 +55,18 @@ public class RustfmtCheckinFactory extends CheckinHandlerFactory {
                     return null;
                 }
 
-                return BooleanCommitOption.create(panel.getProject(), this, false, RsBundle.message("run.rustfmt"),
+                return BooleanCommitOption.create(
+                    panel.getProject(),
+                    this,
+                    false,
+                    RustLocalize.runRustfmt().get(),
                     () -> isEnabled(panel),
-                    value -> setEnabled(panel, value));
+                    value -> setEnabled(panel, value)
+                );
             }
 
             @Override
+            @RequiredUIAccess
             public ReturnResult beforeCheckin(CommitExecutor executor, BiConsumer<Object, Object> additionalDataConsumer) {
                 if (!isEnabled(panel)) return ReturnResult.COMMIT;
 
@@ -80,9 +83,10 @@ public class RustfmtCheckinFactory extends CheckinHandlerFactory {
                 }
 
                 for (FileContext ctx : applicableFiles) {
-                    String path = consulo.document.FileDocumentManager.getInstance().getFile(ctx.document) != null ? consulo.document.FileDocumentManager.getInstance().getFile(ctx.document).getPath() : null;
-                    if (Rustup.checkNeedInstallRustfmt(ctx.cargoProject.getProject(), org.rust.cargo.project.model.CargoProjectLocator.getWorkingDirectory(ctx.cargoProject))) {
-                        error[0] = RsBundle.message("rust.checkin.factory.fmt.rustfmt.not.installed.message");
+                    VirtualFile file = FileDocumentManager.getInstance().getFile(ctx.document);
+                    String path = file != null ? file.getPath() : null;
+                    if (Rustup.checkNeedInstallRustfmt(ctx.cargoProject.getProject(), CargoProjectLocator.getWorkingDirectory(ctx.cargoProject))) {
+                        error[0] = RustLocalize.rustCheckinFactoryFmtRustfmtNotInstalledMessage().get();
                         errorPath[0] = path;
                         break;
                     }
@@ -112,34 +116,34 @@ public class RustfmtCheckinFactory extends CheckinHandlerFactory {
     }
 
     private RsResult<Void, String> execute(CargoProject cargoProject, Rustfmt rustfmt, Document document, Project project) {
-        String fileName = consulo.document.FileDocumentManager.getInstance().getFile(document) != null ? consulo.document.FileDocumentManager.getInstance().getFile(document).getPresentableName() : null;
+        VirtualFile file = FileDocumentManager.getInstance().getFile(document);
+        String fileName = file != null ? file.getPresentableName() : null;
 
-        String progressMessage = fileName != null
-            ? RsBundle.message("action.Cargo.RustfmtFile.progress.file.text", fileName)
-            : RsBundle.message("action.Cargo.RustfmtFile.progress.default.text");
-
-        var formattedText = OpenApiUtil.computeWithCancelableProgress(cargoProject.getProject(), progressMessage, () ->
-            rustfmt.reformatTextDocument(cargoProject, document, project)
+        var formattedText = OpenApiUtil.computeWithCancelableProgress(
+            cargoProject.getProject(),
+            fileName != null
+                ? RustLocalize.actionCargoRustfmtfileProgressFileText(fileName)
+                : RustLocalize.actionCargoRustfmtfileProgressDefaultText(),
+            () -> rustfmt.reformatTextDocument(cargoProject, document, project)
         );
-        if (formattedText == null) return new RsResult.Err<>(RsBundle.message("rust.checkin.factory.fmt.failed.message"));
+        if (formattedText == null) return new RsResult.Err<>(RustLocalize.rustCheckinFactoryFmtFailedMessage().get());
 
         return formattedText.<Void>map(it -> {
-            String commandName = fileName != null
-                ? RsBundle.message("action.Cargo.RustfmtFile.file.text", fileName)
-                : RsBundle.message("action.Cargo.RustfmtFile.default.text");
-            OpenApiUtil.runWriteCommandAction(cargoProject.getProject(), commandName, () -> {
-                document.setText(it.getStdout());
-            });
+            LocalizeValue commandName = fileName != null
+                ? RustLocalize.actionCargoRustfmtfileFileText(fileName)
+                : RustLocalize.actionCargoRustfmtfileDefaultText();
+            OpenApiUtil.runWriteCommandAction(cargoProject.getProject(), commandName, () -> document.setText(it.getStdout()));
             return null;
-        }).mapErr(it ->
-            it.getMessage() != null ? it.getMessage() : RsBundle.message("rust.checkin.factory.fmt.failed.message")
+        }).mapErr(
+            it -> it.getMessage() != null ? it.getMessage() : RustLocalize.rustCheckinFactoryFmtFailedMessage().get()
         );
     }
 
+    @RequiredUIAccess
     private ReturnResult showErrorMessage(CheckinProjectPanel panel, CommitExecutor executor, String errorMsg, String filename) {
         String[] errorLines = errorMsg.split("\n", 2);
         String errorHeader = filename != null
-            ? RsBundle.message("rust.checkin.factory.fmt.header.message", filename) + ":<br/>"
+            ? RustLocalize.rustCheckinFactoryFmtHeaderMessage(filename).get() + ":<br/>"
             : "";
 
         String firstLineError;
@@ -148,20 +152,34 @@ public class RustfmtCheckinFactory extends CheckinHandlerFactory {
             firstLineError = errorLines[0];
             restOfTheError = errorLines[1];
         } else if (errorLines.length == 0) {
-            firstLineError = RsBundle.message("rust.checkin.factory.fmt.failed.message");
+            firstLineError = RustLocalize.rustCheckinFactoryFmtFailedMessage().get();
             restOfTheError = null;
         } else {
             firstLineError = errorLines[0];
             restOfTheError = null;
         }
         String errorDetails = restOfTheError != null
-            ? "<br/><br/>" + RsBundle.message("details") + "<br/>" + restOfTheError
+            ? "<br/><br/>" + RustLocalize.details().get() + "<br/>" + restOfTheError
             : "";
 
-        String[] buttons = {commitButtonMessage(executor, panel), CommonBundle.getCancelButtonText()};
-        String question = RsBundle.message("rust.checkin.factory.fmt.commit.anyway.question");
-        String dialogText = RsBundle.message("dialog.message.html.body.br.b.b.body.html", errorHeader, firstLineError != null ? firstLineError : "", question, errorDetails);
-        int answer = Messages.showDialog(panel.getProject(), dialogText, RsBundle.message("notification.title.rustfmt"), null, buttons, 0, 1, UIUtil.getWarningIcon());
+        String[] buttons = {commitButtonMessage(executor, panel).get(), CommonLocalize.buttonCancel().get()};
+        LocalizeValue question = RustLocalize.rustCheckinFactoryFmtCommitAnywayQuestion();
+        LocalizeValue dialogText = RustLocalize.dialogMessageHtmlBodyBrBBBodyHtml(
+            errorHeader,
+            firstLineError != null ? firstLineError : "",
+            question,
+            errorDetails
+        );
+        int answer = Messages.showDialog(
+            panel.getProject(),
+            dialogText.get(),
+            RustLocalize.notificationTitleRustfmt().get(),
+            null,
+            buttons,
+            0,
+            1,
+            UIUtil.getWarningIcon()
+        );
         return switch (answer) {
             case Messages.OK -> ReturnResult.COMMIT;
             case Messages.NO -> ReturnResult.CLOSE_WINDOW;
@@ -169,9 +187,9 @@ public class RustfmtCheckinFactory extends CheckinHandlerFactory {
         };
     }
 
-    private  String commitButtonMessage(CommitExecutor executor, CheckinProjectPanel panel) {
-        String base = executor != null ? executor.getActionText().get() : panel.getCommitActionName().get();
-        return StringUtil.trimEnd(base, "...");
+    private LocalizeValue commitButtonMessage(CommitExecutor executor, CheckinProjectPanel panel) {
+        LocalizeValue base = executor != null ? executor.getActionText() : panel.getCommitActionName();
+        return base.removeEllipsis();
     }
 
     private boolean isEnabled(CheckinProjectPanel panel) {

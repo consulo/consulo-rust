@@ -7,28 +7,33 @@ package org.rust.ide.intentions;
 
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import org.rust.RsBundle;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.refactoring.introduceVariable.IntroduceVariableImpl;
 import org.rust.ide.utils.PsiModificationUtil;
-import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.RsBlock;
+import org.rust.lang.core.psi.RsExpr;
+import org.rust.lang.core.psi.RsExprStmt;
+import org.rust.lang.core.psi.RsLambdaExpr;
+import org.rust.lang.core.psi.RsMatchArm;
+import org.rust.lang.core.psi.RsMatchExpr;
+import org.rust.lang.core.psi.RsRetExpr;
 import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.lang.core.types.ty.TyUnit;
-import consulo.localize.LocalizeValue;
 
 public class IntroduceLocalVariableIntention extends RsElementBaseIntentionAction<RsExpr> {
-
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.introduce.local.variable"));
-        }
+    public LocalizeValue getText() {
+        return RustLocalize.intentionNameIntroduceLocalVariable();
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
+    public LocalizeValue getFamilyName() {
         return getText();
-        }
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {
@@ -42,10 +47,9 @@ public class IntroduceLocalVariableIntention extends RsElementBaseIntentionActio
             PsiElement parent = current.getParent();
             if (parent instanceof RsRetExpr
                 || parent instanceof RsExprStmt
-                || (parent instanceof RsMatchArm && current == ((RsMatchArm) parent).getExpr())
-                || (parent instanceof RsLambdaExpr && current == ((RsLambdaExpr) parent).getExpr())) {
-                if (current instanceof RsExpr) {
-                    RsExpr expr = (RsExpr) current;
+                || (parent instanceof RsMatchArm matchArm && current == matchArm.getExpr())
+                || (parent instanceof RsLambdaExpr lambda && current == lambda.getExpr())) {
+                if (current instanceof RsExpr expr) {
                     if (RsTypesUtil.getType(expr) instanceof TyUnit) return null;
                     if (!PsiModificationUtil.canReplace(expr)) return null;
                     return expr;
@@ -58,9 +62,7 @@ public class IntroduceLocalVariableIntention extends RsElementBaseIntentionActio
 
     @Override
     public void invoke(Project project, Editor editor, RsExpr ctx) {
-        IntroduceVariableImpl.extractExpression(
-            editor, ctx, false, RsBundle.message("command.name.introduce.local.variable")
-        );
+        IntroduceVariableImpl.extractExpression(editor, ctx, false, RustLocalize.commandNameIntroduceLocalVariable());
     }
 
     public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {

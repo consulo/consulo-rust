@@ -16,6 +16,7 @@ import consulo.application.util.registry.RegistryValue;
 import consulo.disposer.Disposable;
 import consulo.execution.configuration.EnvironmentVariablesData;
 import consulo.http.HttpProxyManager;
+import consulo.localize.LocalizeValue;
 import consulo.logging.Logger;
 import consulo.process.cmd.GeneralCommandLine;
 import consulo.process.cmd.ParametersListUtil;
@@ -23,17 +24,23 @@ import consulo.process.event.ProcessListener;
 import consulo.process.util.ProcessOutput;
 import consulo.project.Project;
 import consulo.project.ui.notification.NotificationType;
+import consulo.rust.localize.RustLocalize;
 import consulo.util.lang.SemVer;
 import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
+import org.jetbrains.annotations.NotNull;
 import org.rust.cargo.CargoConstants;
 import org.rust.cargo.api.CargoConfig;
 import org.rust.cargo.api.CfgOptions;
 import org.rust.cargo.api.model.CargoProject;
 import org.rust.cargo.api.settings.RsProjectSettingsServiceUtil;
-import org.rust.cargo.api.toolchain.*;
+import org.rust.cargo.api.toolchain.BacktraceMode;
+import org.rust.cargo.api.toolchain.BuildMessages;
+import org.rust.cargo.api.toolchain.CargoMetadata;
+import org.rust.cargo.api.toolchain.ExternalLinter;
+import org.rust.cargo.api.toolchain.RustChannel;
 import org.rust.cargo.api.toolchain.RustcMessage.CompilerMessage;
+import org.rust.cargo.api.toolchain.RustcVersion;
 import org.rust.cargo.api.util.ToolchainUtil;
 import org.rust.cargo.api.workspace.CargoWorkspace;
 import org.rust.cargo.api.workspace.CargoWorkspaceData;
@@ -46,12 +53,24 @@ import org.rust.cargo.toolchain.actions.InstallBinaryCrateAction;
 import org.rust.experiments.RsExperiments;
 import org.rust.lang.RsConstants;
 import org.rust.notifications.NotificationUtils;
-import org.rust.openapiext.*;
+import org.rust.openapiext.CommandLineExt;
+import org.rust.openapiext.JsonUtils;
+import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.RsDeserializationException;
+import org.rust.openapiext.RsProcessExecutionOrDeserializationException;
+import org.rust.openapiext.RsProcessResultUtil;
 import org.rust.stdext.RsResult;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -222,12 +241,18 @@ public class Cargo extends RustupComponent {
         @Nullable RustcVersion rustcVersion,
         java.util.function.Function<CargoCallType, ProcessListener> listenerProvider
     ) {
-        RsResult<CargoMetadata.Project, RsProcessExecutionOrDeserializationException> rawDataResult =
-            fetchMetadata(owner, projectDirectory, buildTargets, null, EnvironmentVariablesData.DEFAULT, listenerProvider.apply(CargoCallType.METADATA));
+        RsResult<CargoMetadata.Project, RsProcessExecutionOrDeserializationException> rawDataResult = fetchMetadata(
+            owner,
+            projectDirectory,
+            buildTargets,
+            null,
+            EnvironmentVariablesData.DEFAULT,
+            listenerProvider.apply(CargoCallType.METADATA)
+        );
         if (rawDataResult instanceof RsResult.Err) {
-            return new RsResult.Err<>(((RsResult.Err<?, RsProcessExecutionOrDeserializationException>) rawDataResult).err());
+            return new RsResult.Err<>(rawDataResult.err());
         }
-        CargoMetadata.Project rawData = ((RsResult.Ok<CargoMetadata.Project, ?>) rawDataResult).ok();
+        CargoMetadata.Project rawData = rawDataResult.ok();
 
         BuildMessages buildScriptsInfo;
         if (OpenApiUtil.isFeatureEnabled(RsExperiments.EVALUATE_BUILD_SCRIPTS)) {
@@ -243,7 +268,8 @@ public class Cargo extends RustupComponent {
         BuildMessages buildScriptsInfoAdjusted = (BuildMessages) replaced[1];
         // the paths cargo reports are paths of the machine it ran on - the project's
         CargoWorkspaceData workspaceData = CargoMetadata.clean(rawDataAdjusted, buildScriptsInfoAdjusted, projectDirectory.getFileSystem());
-        ProjectDescriptionStatus status = buildScriptsInfo.isSuccessful() ? ProjectDescriptionStatus.OK : ProjectDescriptionStatus.BUILD_SCRIPT_EVALUATION_ERROR;
+        ProjectDescriptionStatus status =
+            buildScriptsInfo.isSuccessful() ? ProjectDescriptionStatus.OK : ProjectDescriptionStatus.BUILD_SCRIPT_EVALUATION_ERROR;
         return new RsResult.Ok<>(new ProjectDescription(workspaceData, status));
     }
 
@@ -271,7 +297,7 @@ public class Cargo extends RustupComponent {
         if (execResult instanceof RsResult.Err) {
             return new RsResult.Err<>(((RsResult.Err<?, RsProcessExecutionOrDeserializationException>) execResult).err());
         }
-        String stdout = ((RsResult.Ok<ProcessOutput, ?>) execResult).ok().getStdout();
+        String stdout = execResult.ok().getStdout();
 
         // Drop everything before first '{'
         int braceIdx = stdout.indexOf('{');
@@ -348,9 +374,9 @@ public class Cargo extends RustupComponent {
         RsResult<ProcessOutput, org.rust.openapiext.RsProcessExecutionException> result =
             CommandLineExt.execute(cmd, owner, null, null);
         if (result instanceof RsResult.Err) {
-            return new RsResult.Err<>(((RsResult.Err<?, org.rust.openapiext.RsProcessExecutionException>) result).err());
+            return new RsResult.Err<>(result.err());
         }
-        ProcessOutput output = ((RsResult.Ok<ProcessOutput, ?>) result).ok();
+        ProcessOutput output = result.ok();
         return new RsResult.Ok<>(CfgOptions.parse(output.getStdoutLines()));
     }
 
@@ -372,7 +398,7 @@ public class Cargo extends RustupComponent {
         if (execResult instanceof RsResult.Err) {
             return new RsResult.Err<>(((RsResult.Err<?, RsProcessExecutionOrDeserializationException>) execResult).err());
         }
-        String output = ((RsResult.Ok<ProcessOutput, ?>) execResult).ok().getStdout();
+        String output = execResult.ok().getStdout();
 
         JsonNode tree;
         try {
@@ -462,7 +488,7 @@ public class Cargo extends RustupComponent {
         if (ignoredResult instanceof RsResult.Err) {
             return BuildMessages.FAILED;
         }
-        ProcessOutput processOutput = ((RsResult.Ok<ProcessOutput, ?>) ignoredResult).ok();
+        ProcessOutput processOutput = ignoredResult.ok();
 
         Map<String, List<CompilerMessage>> messages = new HashMap<>();
         for (String line : processOutput.getStdoutLines()) {
@@ -736,7 +762,7 @@ public class Cargo extends RustupComponent {
         RsResult<ProcessOutput, org.rust.openapiext.RsProcessExecutionException> result = CommandLineExt.execute(cmd, owner, null, listener);
         RsResult<ProcessOutput, org.rust.openapiext.RsProcessExecutionException.Start> ignored = RsProcessResultUtil.ignoreExitCode(result);
         if (ignored instanceof RsResult.Err) {
-            return new RsResult.Err<>(((RsResult.Err<?, org.rust.openapiext.RsProcessExecutionException.Start>) ignored).err());
+            return new RsResult.Err<>(ignored.err());
         }
         return new RsResult.Ok<>(null);
     }
@@ -853,38 +879,58 @@ public class Cargo extends RustupComponent {
     }
 
     public static boolean checkNeedInstallGrcov(Project project) {
-        String crateName = RsBundle.message("notification.content.grcov");
+        LocalizeValue crateName = RustLocalize.notificationContentGrcov();
         SemVer minVersion = ToolchainUtil.parseSemVer("0.7.0");
-        return checkNeedInstallBinaryCrate(project, crateName, NotificationType.ERROR,
-            RsBundle.message("notification.content.need.at.least4", crateName, minVersion), minVersion);
+        return checkNeedInstallBinaryCrate(
+            project,
+            crateName,
+            NotificationType.ERROR,
+            RustLocalize.notificationContentNeedAtLeast4(crateName, minVersion),
+            minVersion
+        );
     }
 
     public static boolean checkNeedInstallCargoExpand(Project project) {
-        String crateName = RsBundle.message("notification.content.cargo.expand");
+        LocalizeValue crateName = RustLocalize.notificationContentCargoExpand();
         SemVer minVersion = ToolchainUtil.parseSemVer("1.0.0");
-        return checkNeedInstallBinaryCrate(project, crateName, NotificationType.ERROR,
-            RsBundle.message("notification.content.need.at.least3", crateName, minVersion), minVersion);
+        return checkNeedInstallBinaryCrate(
+            project,
+            crateName,
+            NotificationType.ERROR,
+            RustLocalize.notificationContentNeedAtLeast3(crateName, minVersion),
+            minVersion
+        );
     }
 
     public static boolean checkNeedInstallEvcxr(Project project) {
-        String crateName = "evcxr_repl";
+        LocalizeValue crateName = LocalizeValue.of("evcxr_repl");
         SemVer minVersion = ToolchainUtil.parseSemVer("0.14.2");
-        return checkNeedInstallBinaryCrate(project, crateName, NotificationType.ERROR,
-            RsBundle.message("notification.content.need.at.least2", crateName, minVersion), minVersion);
+        return checkNeedInstallBinaryCrate(
+            project,
+            crateName,
+            NotificationType.ERROR,
+            RustLocalize.notificationContentNeedAtLeast2(crateName, minVersion),
+            minVersion
+        );
     }
 
     public static boolean checkNeedInstallWasmPack(Project project) {
-        String crateName = RsBundle.message("notification.content.wasm.pack");
+        LocalizeValue crateName = RustLocalize.notificationContentWasmPack();
         SemVer minVersion = ToolchainUtil.parseSemVer("0.9.1");
-        return checkNeedInstallBinaryCrate(project, crateName, NotificationType.ERROR,
-            RsBundle.message("notification.content.need.at.least", crateName, minVersion), minVersion);
+        return checkNeedInstallBinaryCrate(
+            project,
+            crateName,
+            NotificationType.ERROR,
+            RustLocalize.notificationContentNeedAtLeast(crateName, minVersion),
+            minVersion
+        );
     }
 
     private static boolean checkNeedInstallBinaryCrate(
         Project project,
-        String crateName,
+        LocalizeValue crateName,
         NotificationType notificationType,
-        @Nullable String message,
+        @NotNull LocalizeValue message,
         @Nullable SemVer minVersion
     ) {
         RsToolchainBase toolchain = RsToolchainLocator.getToolchain(project);
@@ -892,11 +938,14 @@ public class Cargo extends RustupComponent {
             return false;
         }
         Cargo cargo = CargoExtUtil.cargo(toolchain);
-        java.util.function.Supplier<Boolean> isNotInstalled = () -> cargo.checkBinaryCrateIsNotInstalled(crateName, minVersion);
+        Supplier<Boolean> isNotInstalled = () -> cargo.checkBinaryCrateIsNotInstalled(crateName.get(), minVersion);
         boolean needInstall;
         if (OpenApiUtil.isDispatchThread()) {
-            needInstall = OpenApiUtil.computeWithCancelableProgress(project,
-                RsBundle.message("progress.title.checking.if.installed", crateName), isNotInstalled);
+            needInstall = OpenApiUtil.computeWithCancelableProgress(
+                project,
+                RustLocalize.progressTitleCheckingIfInstalled(crateName),
+                isNotInstalled
+            );
         }
         else {
             needInstall = isNotInstalled.get();
@@ -905,10 +954,10 @@ public class Cargo extends RustupComponent {
         if (needInstall) {
             NotificationUtils.showBalloon(
                 project,
-                RsBundle.message("notification.title.code.code.not.installed", crateName),
-                message != null ? message : "",
+                RustLocalize.notificationTitleCodeCodeNotInstalled(crateName).get(),
+                message.get(),
                 notificationType,
-                new InstallBinaryCrateAction(crateName),
+                new InstallBinaryCrateAction(crateName.get()),
                 null
             );
         }

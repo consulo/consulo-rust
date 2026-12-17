@@ -2,29 +2,30 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.fixes;
 
-import consulo.navigation.NavigationRunner;
 import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
-import consulo.project.ui.notification.NotificationType;
-import consulo.project.Project;
-import consulo.ui.ex.awt.ComboBox;
-import consulo.virtualFileSystem.VirtualFile;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.navigation.NavigationRunner;
+import consulo.project.Project;
+import consulo.project.ui.notification.NotificationType;
+import consulo.ui.ex.awt.ComboBox;
 import consulo.ui.ex.awt.SimpleListCellRenderer;
+import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-
 import org.rust.RsBundle;
 import org.rust.cargo.api.model.CargoProjectsUtil;
 import org.rust.cargo.api.workspace.CargoWorkspace;
-import org.rust.notifications.NotificationUtils;
 import org.rust.lang.RsConstants;
-import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.RsModDeclItem;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.ext.impl.RsFileUtil;
 import org.rust.lang.core.psi.ext.impl.RsItemsOwnerUtil;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+import org.rust.notifications.NotificationUtils;
 import org.rust.openapiext.OpenApiUtil;
 import org.rust.openapiext.VirtualFileExtUtil;
 
@@ -32,10 +33,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
-import org.rust.lang.core.psi.ext.impl.RsFileUtil;
-import consulo.localize.LocalizeValue;
-import consulo.ui.ex.awt.DialogBuilder;
-import org.rust.lang.core.psi.impl.*;
 
 /**
  * Attaches a file to a Rust module.
@@ -107,7 +104,7 @@ public class AttachFileToModuleFix extends LocalQuickFixOnPsiElement {
             return;
         }
 
-        OpenApiUtil.runWriteCommandAction(project, getText().get(), new consulo.language.psi.PsiFile[]{targetFile}, () -> {
+        OpenApiUtil.runWriteCommandAction(project, getText(), new consulo.language.psi.PsiFile[]{targetFile}, () -> {
             NavigationRunner.navigate(project, insertModItem(modItem, targetFile), true);
             return null;
         });

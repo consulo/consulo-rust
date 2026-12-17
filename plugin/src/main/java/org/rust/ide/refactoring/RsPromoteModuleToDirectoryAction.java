@@ -2,35 +2,34 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring;
 
-import consulo.rust.localize.RustLocalize;
-import consulo.language.Language;
-import consulo.dataContext.DataContext;
+import consulo.annotation.component.ActionImpl;
+import consulo.annotation.component.ActionParentRef;
+import consulo.annotation.component.ActionRef;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
-import consulo.util.io.FileUtil;
+import consulo.dataContext.DataContext;
+import consulo.language.Language;
+import consulo.language.editor.refactoring.action.BaseRefactoringAction;
+import consulo.language.editor.refactoring.action.RefactoringActionHandler;
+import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesUtil;
 import consulo.language.psi.PsiDirectory;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.editor.refactoring.action.RefactoringActionHandler;
-import consulo.language.editor.refactoring.action.BaseRefactoringAction;
-import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesUtil;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.ui.annotation.RequiredUIAccess;
+import consulo.util.io.FileUtil;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 import org.rust.cargo.api.workspace.CargoWorkspace.TargetKind;
 import org.rust.lang.RsConstants;
 import org.rust.lang.RsLanguage;
 import org.rust.lang.core.crate.Crate;
 import org.rust.lang.core.psi.impl.RsFile;
-import org.rust.openapiext.CommandWriteActionUtilsUtil;
-import consulo.annotation.component.ActionImpl;
-import consulo.annotation.component.ActionParentRef;
-import consulo.annotation.component.ActionRefAnchor;
-import consulo.annotation.component.ActionRef;
-import org.rust.openapiext.OpenApiUtil;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @ActionImpl(
     id = "Rust.RsPromoteModuleToDirectoryAction",
@@ -119,13 +118,15 @@ public class RsPromoteModuleToDirectoryAction extends BaseRefactoringAction {
         static final Handler INSTANCE = new Handler();
 
         @Override
+        @RequiredUIAccess
         public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file, @Nullable DataContext dataContext) {
             invoke(project, new PsiElement[]{file}, dataContext);
         }
 
         @Override
+        @RequiredUIAccess
         public void invoke(@Nonnull Project project, @Nonnull PsiElement[] elements, @Nullable DataContext dataContext) {
-            java.util.List<RsFile> files = new java.util.ArrayList<>();
+            List<RsFile> files = new ArrayList<>();
             for (PsiElement element : elements) {
                 if (element instanceof RsFile) {
                     files.add((RsFile) element);
@@ -133,7 +134,7 @@ public class RsPromoteModuleToDirectoryAction extends BaseRefactoringAction {
             }
             org.rust.openapiext.OpenApiUtil.runWriteCommandAction(
                 project,
-                RsBundle.message("action.Rust.RsPromoteModuleToDirectoryAction.text"),
+                RustLocalize.actionRustRspromotemoduletodirectoryactionText(),
                 () -> {
                     for (RsFile file : files) {
                         expandModule(file);

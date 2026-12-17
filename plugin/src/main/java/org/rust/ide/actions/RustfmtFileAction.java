@@ -2,35 +2,31 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.actions;
 
-import consulo.rust.localize.RustLocalize;
-import consulo.platform.base.icon.PlatformIconGroup;
-import org.rust.cargo.toolchain.RsToolchainLocator;
-import consulo.process.ExecutionException;
-import consulo.ui.ex.action.AnActionEvent;
-import consulo.language.editor.CommonDataKeys;
-import consulo.document.Document;
-import consulo.codeEditor.Editor;
-import consulo.ui.ex.action.DumbAwareAction;
-import consulo.project.Project;
-import consulo.virtualFileSystem.VirtualFile;
-import consulo.ui.ex.action.LegacyDumbAwareAction;
-import org.rust.RsBundle;
-import org.rust.cargo.api.model.CargoProject;
-import org.rust.cargo.project.model.CargoProjectServiceUtil;
-import org.rust.cargo.api.settings.RsProjectSettingsServiceUtil;
-import org.rust.cargo.runconfig.command.CargoCommandConfiguration;
-import org.rust.ide.rustfmt.Rustfmt;
-import org.rust.cargo.toolchain.tools.Rustup;
-import org.rust.lang.core.psi.impl.RsFile;
-import org.rust.openapiext.OpenApiUtil;
 import consulo.annotation.component.ActionImpl;
 import consulo.annotation.component.ActionParentRef;
-import consulo.annotation.component.ActionRefAnchor;
 import consulo.annotation.component.ActionRef;
+import consulo.annotation.component.ActionRefAnchor;
+import consulo.codeEditor.Editor;
+import consulo.document.Document;
 import consulo.document.FileDocumentManager;
+import consulo.language.editor.CommonDataKeys;
+import consulo.localize.LocalizeValue;
+import consulo.platform.base.icon.PlatformIconGroup;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.ui.ex.action.AnActionEvent;
+import consulo.ui.ex.action.LegacyDumbAwareAction;
+import consulo.virtualFileSystem.VirtualFile;
+import org.rust.cargo.api.model.CargoProject;
+import org.rust.cargo.project.model.CargoProjectLocator;
+import org.rust.cargo.project.model.CargoProjectServiceUtil;
+import org.rust.cargo.toolchain.RsToolchainLocator;
+import org.rust.cargo.toolchain.tools.Rustup;
+import org.rust.ide.rustfmt.Rustfmt;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.openapiext.OpenApiUtil;
 
 @ActionImpl(
     id = "Cargo.RustfmtFile",
@@ -46,8 +42,6 @@ public class RustfmtFileAction extends LegacyDumbAwareAction {
         getTemplatePresentation().setIcon(PlatformIconGroup.actionsIntentionbulb());
     }
 
-
-
     @Override
     public void update(AnActionEvent e) {
         super.update(e);
@@ -61,21 +55,20 @@ public class RustfmtFileAction extends LegacyDumbAwareAction {
         OpenApiUtil.checkWriteAccessNotAllowed();
         String formattedText = OpenApiUtil.computeWithCancelableProgress(
             ctx.cargoProject.getProject(),
-            RsBundle.message("action.Cargo.RustfmtFile.progress.default.text"),
+            RustLocalize.actionCargoRustfmtfileProgressDefaultText(),
             () -> reformatDocumentAndGetText(ctx.cargoProject, ctx.rustfmt, ctx.document)
         );
         if (formattedText == null) return;
-        String fileName = consulo.document.FileDocumentManager.getInstance().getFile(ctx.document) != null ? consulo.document.FileDocumentManager.getInstance().getFile(ctx.document).getPresentableName() : null;
-        String commandName = fileName != null
-            ? RsBundle.message("action.Cargo.RustfmtFile.file.text", fileName)
-            : RsBundle.message("action.Cargo.RustfmtFile.default.text");
-        OpenApiUtil.runWriteCommandAction(ctx.cargoProject.getProject(), commandName, () -> {
-            ctx.document.setText(formattedText);
-        });
+        VirtualFile file = FileDocumentManager.getInstance().getFile(ctx.document);
+        String fileName = file != null ? file.getPresentableName() : null;
+        LocalizeValue commandName = fileName != null
+            ? RustLocalize.actionCargoRustfmtfileFileText(fileName)
+            : RustLocalize.actionCargoRustfmtfileDefaultText();
+        OpenApiUtil.runWriteCommandAction(ctx.cargoProject.getProject(), commandName, () -> ctx.document.setText(formattedText));
     }
 
     private String reformatDocumentAndGetText(CargoProject cargoProject, Rustfmt rustfmt, Document document) {
-        if (Rustup.checkNeedInstallRustfmt(cargoProject.getProject(), org.rust.cargo.project.model.CargoProjectLocator.getWorkingDirectory(cargoProject))) return null;
+        if (Rustup.checkNeedInstallRustfmt(cargoProject.getProject(), CargoProjectLocator.getWorkingDirectory(cargoProject))) return null;
         return rustfmt.reformatDocumentTextOrNull(cargoProject, document);
     }
 

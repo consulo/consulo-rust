@@ -2,41 +2,42 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.introduceParameter;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
+import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiReference;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.search.ReferencesSearch;
-import consulo.language.editor.refactoring.RefactoringBundle;
-import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
-import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.ide.refactoring.RsInPlaceVariableIntroducer;
 import org.rust.ide.refactoring.RsNameSuggestions;
 import org.rust.ide.refactoring.SuggestedNames;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.RsAbstractableOwner;
+import org.rust.lang.core.psi.ext.impl.RsAbstractableOwnerUtil;
+import org.rust.lang.core.psi.ext.impl.RsAbstractableUtil;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.types.RsTypesUtil;
-import org.rust.openapiext.OpenApiUtil;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 
-import static org.rust.ide.refactoring.ExtraxtExpressionUtils.findOccurrences;
 import static org.rust.ide.refactoring.ExtraxtExpressionUiUtils.showOccurrencesChooser;
-import consulo.language.psi.PsiNamedElement;
-import org.rust.ide.refactoring.ExtraxtExpressionUtils;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
+import static org.rust.ide.refactoring.ExtraxtExpressionUtils.findOccurrences;
 
 public final class IntroduceParameterImpl {
 
@@ -67,8 +68,11 @@ public final class IntroduceParameterImpl {
 
     private static void replaceExpressionOccurrences(@Nonnull Editor editor, @Nonnull RsExpr expr, @Nonnull RsFunction function) {
         List<RsExpr> occurrences = findOccurrences(function, expr);
-        showOccurrencesChooser(editor, expr, occurrences, occurrencesToReplace ->
-            replaceExpression(expr.getProject(), editor, function, occurrencesToReplace)
+        showOccurrencesChooser(
+            editor,
+            expr,
+            occurrences,
+            occurrencesToReplace -> replaceExpression(expr.getProject(), editor, function, occurrencesToReplace)
         );
     }
 
@@ -138,7 +142,7 @@ public final class IntroduceParameterImpl {
             List<PsiElement> functionUsagesList = new ArrayList<>();
             functionUsages.forEach(functionUsagesList::add);
 
-            org.rust.openapiext.OpenApiUtil.runWriteCommandAction(project, RefactoringBundle.message("introduce.parameter.title"), () -> {
+            org.rust.openapiext.OpenApiUtil.runWriteCommandAction(project, RefactoringLocalize.introduceParameterTitle(), () -> {
                 appendNewArgument(functionUsagesList, expr);
                 if (replaceForTrait) {
                     for (RsFunction impl : getTraitAndImpls(traitFunction)) {

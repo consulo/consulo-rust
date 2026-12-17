@@ -2,80 +2,58 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.typing.paste;
-import consulo.language.psi.PsiDocumentManager;
 
+import com.intellij.openapi.options.advanced.AdvancedSettings;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.ide.impl.idea.codeInsight.editorActions.CopyPastePostProcessor;
-import consulo.ide.impl.idea.codeInsight.editorActions.TextBlockTransferableData;
 import consulo.application.ApplicationManager;
 import consulo.codeEditor.Editor;
 import consulo.document.RangeMarker;
-import com.intellij.openapi.options.advanced.AdvancedSettings;
+import consulo.ide.impl.idea.codeInsight.editorActions.CopyPastePostProcessor;
+import consulo.ide.impl.idea.codeInsight.editorActions.TextBlockTransferableData;
+import consulo.language.psi.PsiDocumentManager;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
+import consulo.language.psi.SmartPsiElementPointer;
 import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import consulo.ui.ex.awt.DialogWrapper.DoNotAskOption;
 import consulo.ui.ex.awt.MessageDialogBuilder;
 import consulo.ui.ex.awt.Messages;
 import consulo.util.lang.ref.Ref;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiReference;
-import consulo.language.psi.PsiManager;
-import consulo.language.psi.PsiWhiteSpace;
-import consulo.language.psi.PsiComment;
-import consulo.language.psi.PsiNamedElement;
-import consulo.language.psi.PsiNameIdentifierOwner;
-import consulo.language.psi.PsiDirectory;
-import consulo.language.psi.PsiErrorElement;
-import consulo.language.psi.PsiElementVisitor;
-import consulo.language.psi.PsiElementResolveResult;
-import consulo.language.psi.ResolveResult;
-import consulo.language.psi.PsiPolyVariantReference;
-import consulo.language.psi.PsiReferenceBase;
-import consulo.language.psi.PsiUtilCore;
-import consulo.language.psi.StubBasedPsiElement;
-import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.psi.ElementManipulators;
-import consulo.language.psi.ElementManipulator;
-import consulo.language.psi.LiteralTextEscaper;
-import consulo.language.psi.NavigatablePsiElement;
-import consulo.language.psi.PsiLanguageInjectionHost;
-import consulo.language.psi.ContributedReferenceHost;
-import consulo.language.psi.SyntaxTraverser;
-
 import org.rust.RsBundle;
+import org.rust.cargo.api.workspace.CargoWorkspace;
 import org.rust.ide.inspections.lints.RsNamingInspection;
 import org.rust.lang.core.imports.RsImportHelper;
-import org.rust.ide.utils.template.EditorExtUtil;
-import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.RsStructItem;
 import org.rust.lang.core.psi.ext.RsMod;
 import org.rust.lang.core.psi.ext.RsQualifiedNamedElement;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.resolve.KnownItems;
 import org.rust.lang.core.resolve2.FacadeMetaInfo;
-import org.rust.cargo.api.workspace.CargoWorkspace;
-import org.rust.openapiext.PsiFileExtUtil;
 import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.PsiFileExtUtil;
 
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.SmartPointerManager;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.RsRawIdentifiers;
-import org.rust.lang.core.psi.impl.*;
 
 @ExtensionImpl
 public class RsConvertJsonToStructCopyPasteProcessor extends CopyPastePostProcessor<TextBlockTransferableData> {
-
     public static final String CONVERT_JSON_TO_STRUCT_SETTING_KEY = "org.rust.convert.json.to.struct";
 
     private static boolean CONVERT_JSON_SERDE_PRESENT = false;
 
-    
     public static void convertJsonWithSerdePresent(boolean hasSerde, Runnable action) {
         boolean original = CONVERT_JSON_SERDE_PRESENT;
         CONVERT_JSON_SERDE_PRESENT = hasSerde;
@@ -408,8 +386,9 @@ public class RsConvertJsonToStructCopyPasteProcessor extends CopyPastePostProces
             Project project = editor.getProject();
             if (project == null) return;
 
-            OpenApiUtil.runWriteCommandAction(project,
-                RsBundle.message("copy.paste.convert.json.to.struct.dialog.title"),
+            OpenApiUtil.runWriteCommandAction(
+                project,
+                RustLocalize.copyPasteConvertJsonToStructDialogTitle(),
                 () -> {
                     if (!file.isValid()) return;
                     // Template builder logic would go here

@@ -2,30 +2,32 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring;
 
-import consulo.rust.localize.RustLocalize;
-import consulo.language.Language;
-import consulo.dataContext.DataContext;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
+import consulo.annotation.component.ActionImpl;
+import consulo.annotation.component.ActionParentRef;
+import consulo.annotation.component.ActionRef;
 import consulo.codeEditor.Editor;
-import consulo.language.psi.*;
-import consulo.project.Project;
-import consulo.language.editor.refactoring.action.RefactoringActionHandler;
+import consulo.dataContext.DataContext;
+import consulo.language.Language;
 import consulo.language.editor.refactoring.action.BaseRefactoringAction;
+import consulo.language.editor.refactoring.action.RefactoringActionHandler;
 import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesUtil;
+import consulo.language.psi.PsiDirectory;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
+import consulo.language.psi.PsiFileSystemItem;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.ui.annotation.RequiredUIAccess;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 import org.rust.lang.RsConstants;
 import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.openapiext.OpenApiUtil;
-import consulo.language.psi.PsiFile;
-import consulo.annotation.component.ActionImpl;
-import consulo.annotation.component.ActionParentRef;
-import consulo.annotation.component.ActionRefAnchor;
-import consulo.annotation.component.ActionRef;
 
 @ActionImpl(
     id = "Rust.RsDowngradeModuleToFile",
@@ -39,8 +41,8 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
         getTemplatePresentation().setDescription(RustLocalize.actionRustRsdowngrademoduletofileDescription());
     }
 
-
     @Override
+    @RequiredReadAction
     protected boolean isEnabledOnElements(@Nonnull PsiElement[] elements) {
         for (PsiElement element : elements) {
             if (!isDirectoryMod(element)) return false;
@@ -49,6 +51,7 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
     }
 
     @Override
+    @RequiredReadAction
     protected boolean isAvailableOnElementInEditorAndFile(
         @Nonnull PsiElement element,
         @Nonnull Editor editor,
@@ -76,13 +79,15 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
 
     private static final RefactoringActionHandler HANDLER = new RefactoringActionHandler() {
         @Override
+        @RequiredUIAccess
         public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file, @Nullable DataContext dataContext) {
             invoke(project, new PsiElement[]{file}, dataContext);
         }
 
         @Override
+        @RequiredUIAccess
         public void invoke(@Nonnull Project project, @Nonnull PsiElement[] elements, @Nullable DataContext dataContext) {
-            OpenApiUtil.runWriteCommandAction(project, RsBundle.message("action.Rust.RsDowngradeModuleToFile.text"), () -> {
+            OpenApiUtil.runWriteCommandAction(project, RustLocalize.actionRustRsdowngrademoduletofileText(), () -> {
                 for (PsiElement element : elements) {
                     contractModule((PsiFileSystemItem) element);
                 }
@@ -90,21 +95,22 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
         }
     };
 
+    @RequiredWriteAction
     private static void contractModule(@Nonnull PsiFileSystemItem fileOrDirectory) {
         OpenApiUtil.checkWriteAccessAllowed();
 
         RsFile file;
         PsiDirectory dir;
-        if (fileOrDirectory instanceof RsFile) {
-            file = (RsFile) fileOrDirectory;
+        if (fileOrDirectory instanceof RsFile rsFile) {
+            file = rsFile;
             dir = file.getParent();
-        } else if (fileOrDirectory instanceof PsiDirectory) {
-            PsiElement[] children = ((PsiDirectory) fileOrDirectory).getChildren();
+        } else if (fileOrDirectory instanceof PsiDirectory psiDirectory) {
+            PsiElement[] children = psiDirectory.getChildren();
             if (children.length != 1) {
                 throw new IllegalStateException("Can contract only files and directories");
             }
             file = (RsFile) children[0];
-            dir = (PsiDirectory) fileOrDirectory;
+            dir = psiDirectory;
         } else {
             throw new IllegalStateException("Can contract only files and directories");
         }
@@ -116,6 +122,7 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
         dir.delete();
     }
 
+    @RequiredReadAction
     private static boolean isDirectoryMod(@Nonnull PsiElement element) {
         if (element instanceof RsFile) {
             RsFile rsFile = (RsFile) element;
@@ -123,11 +130,9 @@ public class RsDowngradeModuleToFile extends BaseRefactoringAction {
                 && rsFile.getContainingDirectory() != null
                 && rsFile.getContainingDirectory().getChildren().length == 1;
         }
-        if (element instanceof PsiDirectory) {
-            PsiElement[] children = ((PsiDirectory) element).getChildren();
-            if (children.length != 1) return false;
-            PsiElement child = children[0];
-            return child instanceof RsFile && RsConstants.MOD_RS_FILE.equals(((RsFile) child).getName());
+        if (element instanceof PsiDirectory dir) {
+            PsiElement[] children = dir.getChildren();
+            return children.length == 1 && children[0] instanceof RsFile file && RsConstants.MOD_RS_FILE.equals(file.getName());
         }
         return false;
     }
