@@ -2,26 +2,38 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.extractFunction;
 
-import consulo.dataContext.DataContext;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.dataContext.DataContext;
+import consulo.language.editor.refactoring.action.RefactoringActionHandler;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiParserFacade;
 import consulo.language.psi.scope.LocalSearchScope;
 import consulo.language.psi.search.ReferencesSearch;
-import consulo.language.editor.refactoring.action.RefactoringActionHandler;
-import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.project.Project;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.usage.UsageInfo;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.refactoring.RsRenameProcessor;
 import org.rust.lang.core.imports.RsImportHelper;
-import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.RsBlock;
+import org.rust.lang.core.psi.RsExpr;
+import org.rust.lang.core.psi.RsFunction;
+import org.rust.lang.core.psi.RsPatBinding;
+import org.rust.lang.core.psi.RsPatIdent;
+import org.rust.lang.core.psi.RsStmt;
+import org.rust.lang.core.psi.RsValueParameter;
+import org.rust.lang.core.psi.ext.RsAbstractableOwner;
+import org.rust.lang.core.psi.ext.impl.RsAbstractableUtil;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.types.ty.TyUnit;
 import org.rust.openapiext.CommandWriteActionUtilsUtil;
 
@@ -29,19 +41,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.language.psi.PsiReference;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class RsExtractFunctionHandler implements RefactoringActionHandler {
-
     @Override
+    @RequiredUIAccess
     public void invoke(@Nonnull Project project, @Nonnull PsiElement[] elements, @Nullable DataContext dataContext) {
         // Not called from the editor
     }
 
     @Override
+    @RequiredUIAccess
     public void invoke(@Nonnull Project project, @Nullable Editor editor, @Nullable PsiFile file, @Nullable DataContext dataContext) {
         if (!(file instanceof RsFile)) return;
         if (editor == null) return;
@@ -56,7 +65,7 @@ public class RsExtractFunctionHandler implements RefactoringActionHandler {
     private void extractFunction(@Nonnull Project project, @Nonnull PsiFile file, @Nonnull RsExtractFunctionConfig config) {
         CommandWriteActionUtilsUtil.runWriteCommandAction(
             project,
-            RefactoringBundle.message("extract.method.title"),
+            RefactoringLocalize.extractMethodTitle(),
             new PsiFile[]{file},
             () -> {
                 RsPsiFactory psiFactory = new RsPsiFactory(project);
@@ -75,6 +84,7 @@ public class RsExtractFunctionHandler implements RefactoringActionHandler {
     }
 
     @Nullable
+    @RequiredWriteAction
     private RsFunction addExtractedFunction(
         @Nonnull Project project,
         @Nonnull RsExtractFunctionConfig config,
@@ -102,6 +112,7 @@ public class RsExtractFunctionHandler implements RefactoringActionHandler {
         }
     }
 
+    @RequiredReadAction
     private void renameFunctionParameters(@Nonnull RsFunction function, @Nonnull List<String> newNames) {
         List<RsPatBinding> parameters = new ArrayList<>();
         for (RsValueParameter param : function.getRawValueParameters()) {
@@ -121,6 +132,7 @@ public class RsExtractFunctionHandler implements RefactoringActionHandler {
         }
     }
 
+    @RequiredWriteAction
     private void replaceOldStatementsWithCallExpr(@Nonnull RsExtractFunctionConfig config, @Nonnull RsPsiFactory factory) {
         String call = generateFunctionCallFull(config);
         List<PsiElement> elements = config.getElements();
@@ -146,29 +158,15 @@ public class RsExtractFunctionHandler implements RefactoringActionHandler {
             || (config.getOutputVariables().getType() instanceof TyUnit
                 && (config.getControlFlow() == null || config.getReturnKind() == ReturnKind.TRY_OPERATOR));
         String controlFlow = config.getControlFlow() != null ? config.getControlFlow().getText() : null;
-        String result;
-        switch (config.getReturnKind()) {
-            case VALUE:
-                result = letPrefix + call;
-                break;
-            case BOOL:
-                result = "if " + call + " { " + controlFlow + "; }";
-                break;
-            case OPTION_CONTROL_FLOW:
-                result = "if let Some(value) = " + call + " {\n" + controlFlow + " value;\n}";
-                break;
-            case OPTION_VALUE:
-                result = letPrefix + "match " + call + " {\nSome(value) => value,\nNone => " + controlFlow + ",\n}";
-                break;
-            case RESULT:
-                result = letPrefix + "match " + call + " {\nOk(value) => value,\nErr(value) => " + controlFlow + " value,\n}";
-                break;
-            case TRY_OPERATOR:
-                result = letPrefix + call + "?";
-                break;
-            default:
-                result = call;
-        }
+        String result = switch (config.getReturnKind()) {
+            case VALUE -> letPrefix + call;
+            case BOOL -> "if " + call + " { " + controlFlow + "; }";
+            case OPTION_CONTROL_FLOW -> "if let Some(value) = " + call + " {\n" + controlFlow + " value;\n}";
+            case OPTION_VALUE -> letPrefix + "match " + call + " {\nSome(value) => value,\nNone => " + controlFlow + ",\n}";
+            case RESULT -> letPrefix + "match " + call + " {\nOk(value) => value,\nErr(value) => " + controlFlow + " value,\n}";
+            case TRY_OPERATOR -> letPrefix + call + "?";
+            default -> call;
+        };
         return result + (needSemicolon ? ";" : "");
     }
 

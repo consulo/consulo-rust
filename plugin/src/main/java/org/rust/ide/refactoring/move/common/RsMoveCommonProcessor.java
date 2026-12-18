@@ -2,45 +2,53 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.move.common;
 
-import org.rust.ide.refactoring.move.common.RsMoveUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.application.ReadAction;
-import consulo.component.ProcessCanceledException;
 import consulo.application.progress.ProgressManager;
-import consulo.project.Project;
-import consulo.util.dataholder.Key;
-
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiReference;
+import consulo.component.ProcessCanceledException;
+import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.impl.psi.DummyHolder;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
+import consulo.language.psi.PsiReference;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.search.ReferencesSearch;
-import consulo.usage.UsageInfo;
 import consulo.language.util.IncorrectOperationException;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.usage.UsageInfo;
 import consulo.util.collection.MultiMap;
+import consulo.util.dataholder.Key;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.fixes.MakePublicFix;
 import org.rust.lang.core.imports.RsImportHelper;
 import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.*;
-import org.rust.openapiext.OpenApiUtil;
-
-import java.util.*;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
-
-import static consulo.language.editor.refactoring.RefactoringBundle.message;
-import org.rust.lang.core.psi.ext.impl.RsPathUtil;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.RsItemElement;
+import org.rust.lang.core.psi.ext.RsMacroDefinitionBase;
 import org.rust.lang.core.psi.ext.RsMod;
 import org.rust.lang.core.psi.ext.RsQualifiedNamedElement;
-import consulo.language.psi.PsiFile;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.RsVisibility;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.ext.impl.RsPathUtil;
+import org.rust.lang.core.psi.impl.RsCodeFragmentFactory;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class RsMoveCommonProcessor {
 
@@ -104,6 +112,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nonnull
+    @RequiredReadAction
     public RsMoveUsageInfo[] findUsages() {
         List<PsiReference> referencesDirect = findDirectInsideReferences();
         List<PsiReference> referencesIndirect = findIndirectInsideReferences();
@@ -136,25 +145,26 @@ public class RsMoveCommonProcessor {
                 if (RsElementUtil.ancestorStrict(path, RsUseGroup.class) != null || path.getPath() != null) return false;
                 PsiElement target = path.getReference() != null ? path.getReference().resolve() : null;
                 if (target == null) return false;
-                if (elementsToMove.stream().anyMatch(e -> e instanceof ItemToMove && ((ItemToMove) e).getItem() == target)) return false;
+                if (elementsToMove.stream().anyMatch(e -> e instanceof ItemToMove itemToMove && itemToMove.getItem() == target)) return false;
                 return RsMoveUtil.isInsideMovedElements(target, elementsToMove);
             })
-            .map(path -> (PsiReference) path.getReference())
+            .map(path -> path.getReference())
             .filter(Objects::nonNull)
             .collect(Collectors.toList());
     }
 
     @Nullable
+    @RequiredReadAction
     private RsMoveUsageInfo createMoveUsageInfo(@Nonnull PsiReference reference) {
         PsiElement element = reference.getElement();
         PsiElement target = reference.resolve();
         if (target == null) return null;
 
-        if (element instanceof RsModDeclItem && target instanceof RsFile) {
-            return new RsModDeclUsageInfo((RsModDeclItem) element, (RsFile) target);
+        if (element instanceof RsModDeclItem modDeclItem && target instanceof RsFile file) {
+            return new RsModDeclUsageInfo(modDeclItem, file);
         }
-        if (element instanceof RsPath && target instanceof RsQualifiedNamedElement) {
-            return new RsPathUsageInfo((RsPath) element, reference, (RsQualifiedNamedElement) target);
+        if (element instanceof RsPath path && target instanceof RsQualifiedNamedElement qNamedElem) {
+            return new RsPathUsageInfo(path, reference, qNamedElem);
         }
         return null;
     }
@@ -163,7 +173,7 @@ public class RsMoveCommonProcessor {
         @Nonnull UsageInfo[] usages,
         @Nonnull MultiMap<PsiElement, consulo.localize.LocalizeValue> conflicts
     ) {
-        String title = message("refactoring.preprocess.usages.progress");
+        LocalizeValue title = LocalizeValue.localizeTODO(RefactoringBundle.message("refactoring.preprocess.usages.progress"));
         try {
             org.rust.openapiext.OpenApiUtil.computeWithCancelableProgress(project, title, () -> {
                 ReadAction.run(() -> {
@@ -173,7 +183,8 @@ public class RsMoveCommonProcessor {
                     traitMethodsProcessor.preprocessInsideReferences(conflicts, elementsToMove);
 
                     if (!org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
-                        ProgressManager.getInstance().getProgressIndicator().setText(message("detecting.possible.conflicts"));
+                        ProgressManager.getInstance().getProgressIndicator()
+                            .setText(RefactoringLocalize.detectingPossibleConflicts());
                     }
 
                     conflictsDetector = new RsMoveConflictsDetector(conflicts, elementsToMove, sourceMod, targetMod);
@@ -219,9 +230,7 @@ public class RsMoveCommonProcessor {
         }
         for (RsPatIdent patIdent : RsMoveUtil.movedElementsShallowDescendantsOfType(elementsToMove, RsPatIdent.class, true)) {
             patIdent.putCopyableUserData(RS_PATH_OLD_BEFORE_MOVE_KEY, patIdent);
-            PsiElement resolved = patIdent.getPatBinding().getReference().resolve();
-            if (!(resolved instanceof RsQualifiedNamedElement)) continue;
-            RsQualifiedNamedElement target = (RsQualifiedNamedElement) resolved;
+            if (!(patIdent.getPatBinding().getReference().resolve() instanceof RsQualifiedNamedElement target)) continue;
             if (!(target instanceof RsStructItem) && !(target instanceof RsEnumVariant) && !(target instanceof RsConstant)) continue;
             RsMoveReferenceInfo reference = createOutsideReferenceInfo(patIdent, target);
             if (reference != null) {
@@ -240,6 +249,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nullable
+    @RequiredReadAction
     private RsMoveReferenceInfo createOutsideReferenceInfo(@Nonnull RsElement pathOriginal, @Nonnull RsQualifiedNamedElement target) {
         RsPath path = RsMoveUtil.convertFromPathOriginal(pathOriginal, codeFragmentFactory);
 
@@ -282,6 +292,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nonnull
+    @RequiredReadAction
     private List<RsMoveReferenceInfo> preprocessInsideReferences(@Nonnull UsageInfo[] usages) {
         List<RsPathUsageInfo> pathUsages = Arrays.stream(usages)
             .filter(u -> u instanceof RsPathUsageInfo)
@@ -292,7 +303,8 @@ public class RsMoveCommonProcessor {
             usage.setReferenceInfo(createInsideReferenceInfo(usage.getElement(), usage.getTarget()));
         }
 
-        List<RsMoveReferenceInfo> originalReferences = pathUsages.stream().map(RsPathUsageInfo::getReferenceInfo).collect(Collectors.toList());
+        List<RsMoveReferenceInfo> originalReferences =
+            pathUsages.stream().map(RsPathUsageInfo::getReferenceInfo).collect(Collectors.toList());
 
         for (RsPathUsageInfo usage : pathUsages) {
             RsMoveReferenceInfo converted = convertToFullReference(usage.getReferenceInfo());
@@ -307,6 +319,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nonnull
+    @RequiredReadAction
     private RsMoveReferenceInfo createInsideReferenceInfo(@Nonnull RsPath pathOriginal, @Nonnull RsQualifiedNamedElement target) {
         RsPath path = RsMoveUtil.convertFromPathOriginal(pathOriginal, codeFragmentFactory);
 
@@ -346,6 +359,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nullable
+    @RequiredReadAction
     private RsMoveReferenceInfo convertToFullReference(@Nonnull RsMoveReferenceInfo reference) {
         if (RsMoveUtil.isSimplePath(reference.getPathOld()) || reference.isInsideUseDirective()) return null;
 
@@ -380,6 +394,7 @@ public class RsMoveCommonProcessor {
     }
 
     @Nullable
+    @RequiredReadAction
     private RsPath convertPathToFull(@Nonnull RsPath pathOld, @Nonnull RsMoveReferenceInfo reference, @Nonnull RsPath path) {
         String pathFullText = RsMoveUtil.getTextNormalized(pathOld)
             .replaceFirst(RsMoveUtil.getTextNormalized(reference.getPathOld()), RsMoveUtil.getTextNormalized(path));
@@ -390,6 +405,7 @@ public class RsMoveCommonProcessor {
         return pathFull;
     }
 
+    @RequiredReadAction
     public void performRefactoring(@Nonnull UsageInfo[] usages, @Nonnull Supplier<List<ElementToMove>> moveElements) {
         updateOutsideReferencesInVisRestrictions();
 
@@ -424,6 +440,7 @@ public class RsMoveCommonProcessor {
         }
     }
 
+    @RequiredReadAction
     private void updateInsideReferenceInfosIfNeeded(
         @Nonnull List<RsMoveReferenceInfo> references,
         @Nonnull Map<RsElement, RsElement> pathMapping
@@ -462,22 +479,18 @@ public class RsMoveCommonProcessor {
     }
 
     public void updateMovedItemVisibility(@Nonnull RsItemElement item) {
-        RsVisibility visibility = ((RsVisibilityOwner) item).getVisibility();
+        RsVisibility visibility = item.getVisibility();
         if (visibility instanceof RsVisibility.Private) {
             if (conflictsDetector != null && conflictsDetector.getItemsToMakePublic().contains(item)) {
                 String itemName = item.getName();
-                consulo.language.psi.PsiFile containingFile = item.getContainingFile();
-                if (!(item instanceof RsVisibilityOwner)) {
-                    RsMoveUtil.LOG.error("Unexpected item to make public: " + item);
-                    return;
-                }
-                var fix = MakePublicFix.createIfCompatible((RsVisibilityOwner) item, itemName, false);
+                PsiFile containingFile = item.getContainingFile();
+                var fix = MakePublicFix.createIfCompatible(item, itemName, false);
                 if (fix != null) {
                     fix.invoke(project, null, containingFile);
                 }
             }
         } else if (visibility instanceof RsVisibility.Restricted) {
-            RsVis vis = ((RsVisibilityOwner) item).getVis();
+            RsVis vis = item.getVis();
             if (vis != null && vis.getVisRestriction() != null) {
                 RsMoveUtil.updateScopeIfNecessary(vis.getVisRestriction(), psiFactory, targetMod);
             }

@@ -2,59 +2,65 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.ide.refactoring.move;
 
-import consulo.undoRedo.CommandProcessor;
-import consulo.logging.Logger;
-import consulo.project.Project;
-import consulo.ui.ex.awt.TextFieldWithBrowseButton;
-import consulo.util.dataholder.Key;
-
-import consulo.util.lang.StringUtil;
-import consulo.virtualFileSystem.VirtualFileManager;
-import consulo.virtualFileSystem.VirtualFile;
-import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.editor.refactoring.ui.RefactoringDialog;
 import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
-import consulo.ui.ex.awt.tree.ColoredTreeCellRenderer;
+import consulo.language.icon.IconDescriptorUpdaters;
+import consulo.language.psi.PsiFile;
+import consulo.language.util.IncorrectOperationException;
+import consulo.localize.LocalizeValue;
+import consulo.logging.Logger;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.SimpleTextAttributes;
 import consulo.ui.ex.awt.JBTextField;
-import com.intellij.ui.dsl.builder.AlignY;
-import consulo.language.util.IncorrectOperationException;
 import consulo.ui.ex.awt.JBUI;
-import org.apache.commons.lang3.StringEscapeUtils;
-
+import consulo.ui.ex.awt.TextFieldWithBrowseButton;
+import consulo.ui.ex.awt.tree.ColoredTreeCellRenderer;
+import consulo.ui.image.Image;
+import consulo.undoRedo.CommandProcessor;
+import consulo.util.dataholder.Key;
+import consulo.util.lang.StringUtil;
+import consulo.virtualFileSystem.VirtualFile;
+import consulo.virtualFileSystem.VirtualFileManager;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
+import org.apache.commons.lang3.StringEscapeUtils;
 import org.rust.ide.docs.RsDocumentationProvider;
 import org.rust.lang.RsConstants;
-import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.RsEnumItem;
+import org.rust.lang.core.psi.RsImplItem;
+import org.rust.lang.core.psi.RsModItem;
+import org.rust.lang.core.psi.RsStructItem;
+import org.rust.lang.core.psi.RsTraitItem;
+import org.rust.lang.core.psi.RsTypeAlias;
 import org.rust.lang.core.psi.ext.RsItemElement;
 import org.rust.lang.core.psi.ext.RsMod;
-import org.rust.lang.core.psi.ext.impl.RsModUtil;
-import org.rust.openapiext.*;
-import org.rust.stdext.StdextUtil;
+import org.rust.lang.core.psi.impl.RsFile;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.VirtualFileExtUtil;
+import org.rust.openapiext.ui.UiUtil;
 
 import javax.swing.*;
 import java.awt.*;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
-import consulo.language.psi.PsiFile;
-import consulo.language.icon.IconDescriptorUpdaters;
-import consulo.language.psi.PsiDirectory;
-import consulo.language.psi.PsiElement;
-import consulo.ui.ex.awt.util.StringHtmlUtil;
-import consulo.ui.image.Image;
-import consulo.util.io.FileUtil;
-import org.rust.openapiext.OpenApiUtil;
-import org.rust.lang.core.psi.impl.*;
+import java.util.stream.Stream;
 
 public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
-
     private static final Logger LOG = Logger.getInstance(RsMoveTopLevelItemsDialog.class);
 
     @Nonnull
@@ -88,18 +94,21 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         this.memberPanel = createMemberSelectionPanel();
         this.memberPanel.setPreferredSize(JBUI.size(0, 0));
 
-        if (org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
+        if (OpenApiUtil.isUnitTestMode()) {
             throw new IllegalStateException("Should not be used in unit test mode");
         }
         super.init();
-        setTitle(RsBundle.message("dialog.title.move.module.items"));
+        setTitle(RustLocalize.dialogTitleMoveModuleItems());
         validateButtons();
     }
 
     @Nonnull
     private TextFieldWithBrowseButton createTargetFileChooser(@Nonnull Project project) {
-        TextFieldWithBrowseButton chooser = org.rust.openapiext.ui.UiUtil.pathToRsFileTextField(
-            getDisposable(), RsBundle.message("dialog.title.choose.destination.file"), project, this::validateButtons
+        TextFieldWithBrowseButton chooser = UiUtil.pathToRsFileTextField(
+            getDisposable(),
+            RustLocalize.dialogTitleChooseDestinationFile().get(),
+            project,
+            this::validateButtons
         );
         chooser.setText(sourceFilePath);
         chooser.getTextField().setCaretPosition(sourceFilePath.length() - 3); // before ".rs"
@@ -133,9 +142,9 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         List<RsMoveMemberSelection.RsMoveNodeInfo> nodesSelected = nodesAll.stream()
             .flatMap(it -> {
                 if (it instanceof RsMoveItemAndImplsInfo) {
-                    return ((RsMoveItemAndImplsInfo) it).getChildren().stream();
+                    return it.getChildren().stream();
                 } else if (it instanceof RsMoveMemberInfo) {
-                    return java.util.stream.Stream.of(it);
+                    return Stream.of(it);
                 } else {
                     throw new IllegalStateException("unexpected node info type: " + it);
                 }
@@ -144,9 +153,12 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
             .collect(Collectors.toList());
 
         RsMoveMemberSelection.RsMoveMemberSelectionPanel panel = new RsMoveMemberSelection.RsMoveMemberSelectionPanel(
-            myProject, RsBundle.message("separator.items.to.move"), nodesAll, nodesSelected
+            myProject,
+            RustLocalize.separatorItemsToMove().get(),
+            nodesAll,
+            nodesSelected
         );
-        panel.getTree().setInclusionListener((Runnable) () -> validateButtons());
+        panel.getTree().setInclusionListener(this::validateButtons);
         return panel;
     }
 
@@ -155,17 +167,17 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         JPanel topPanel = new JPanel(new GridLayout(2, 1, 0, 4));
         JPanel fromRow = new JPanel(new BorderLayout(8, 0));
-        fromRow.add(new JLabel(RsBundle.message("from")), BorderLayout.WEST);
+        fromRow.add(new JLabel(RustLocalize.from().get()), BorderLayout.WEST);
         fromRow.add(sourceFileField, BorderLayout.CENTER);
         JPanel toRow = new JPanel(new BorderLayout(8, 0));
-        toRow.add(new JLabel(RsBundle.message("to")), BorderLayout.WEST);
+        toRow.add(new JLabel(RustLocalize.to().get()), BorderLayout.WEST);
         toRow.add(targetFileChooser, BorderLayout.CENTER);
         topPanel.add(fromRow);
         topPanel.add(toRow);
         panel.add(topPanel, BorderLayout.NORTH);
         panel.add(memberPanel, BorderLayout.CENTER);
 
-        JCheckBox searchCheckBox = new JCheckBox(RefactoringBundle.message("search.for.references"), searchForReferences);
+        JCheckBox searchCheckBox = new JCheckBox(RefactoringLocalize.searchForReferences().get(), searchForReferences);
         searchCheckBox.addActionListener(e -> searchForReferences = searchCheckBox.isSelected());
         panel.add(searchCheckBox, BorderLayout.SOUTH);
 
@@ -203,14 +215,13 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
 
     @Override
     protected void doAction() {
-        CommandProcessor.getInstance().executeCommand(
-            myProject,
-            this::doActionUndoCommand,
-            RefactoringBundle.message("move.title"),
-            null
-        );
+        CommandProcessor.getInstance().newCommand()
+            .project(myProject)
+            .name(RefactoringLocalize.moveTitle())
+            .run(this::doActionUndoCommand);
     }
 
+    @RequiredUIAccess
     private void doActionUndoCommand() {
         Set<RsItemElement> items = getSelectedItems();
         // a path of the machine the project lives on
@@ -229,49 +240,53 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
     }
 
     @Nullable
+    @RequiredUIAccess
     public static RsMod getOrCreateTargetMod(@Nonnull Path targetFilePath, @Nonnull Project project, @Nullable RsMod crateRoot) {
         VirtualFile targetFile = VirtualFileManager.getInstance().findFileByNioPath(targetFilePath);
         if (targetFile != null) {
-            consulo.language.psi.PsiFile psiFile = VirtualFileExtUtil.toPsiFile(targetFile, project);
-            if (psiFile instanceof RsMod) {
-                return (RsMod) psiFile;
+            PsiFile psiFile = VirtualFileExtUtil.toPsiFile(targetFile, project);
+            if (psiFile instanceof RsMod rsMod) {
+                return rsMod;
             }
-            showErrorMessage(project, RsBundle.message("dialog.message.target.file.must.be.rust.file"));
+            showErrorMessage(project, RustLocalize.dialogMessageTargetFileMustBeRustFile().get());
             return null;
         } else {
             try {
                 RsFile newFile = createNewRustFile(targetFilePath, project, crateRoot);
                 if (newFile == null) {
-                    showErrorMessage(project, RsBundle.message("dialog.message.can.t.create.new.rust.file.or.attach.it.to.module.tree"));
+                    showErrorMessage(project, RustLocalize.dialogMessageCanTCreateNewRustFileOrAttachItToModuleTree().get());
                     return null;
                 }
                 return newFile;
             } catch (Exception e) {
-                showErrorMessage(project, RsBundle.message("dialog.message.error.during.creating.new.rust.file", e.getMessage() != null ? e.getMessage() : ""));
+                showErrorMessage(
+                    project,
+                    RustLocalize.dialogMessageErrorDuringCreatingNewRustFile(e.getMessage() != null ? e.getMessage() : "").get()
+                );
                 return null;
             }
         }
     }
 
+    @RequiredUIAccess
     private static void showErrorMessage(@Nonnull Project project,  @Nullable String message) {
-        String title = RefactoringBundle.message("error.title");
-        CommonRefactoringUtil.showErrorMessage(title, message, null, project);
+        LocalizeValue title = RefactoringLocalize.errorTitle();
+        CommonRefactoringUtil.showErrorMessage(title.get(), message, null, project);
     }
 
     @Nullable
     private static RsFile createNewRustFile(@Nonnull Path filePath, @Nonnull Project project, @Nullable RsMod crateRoot) {
-        return org.rust.openapiext.OpenApiUtil.runWriteCommandAction(project, RefactoringBundle.message("move.title"), () -> {
-            return createNewFile(filePath, virtualFile -> {
-                consulo.language.psi.PsiFile psiFile = VirtualFileExtUtil.toPsiFile(virtualFile, project);
-                if (psiFile == null) return null;
-                RsFile rsFile = psiFile instanceof RsFile ? (RsFile) psiFile : null;
-                if (rsFile == null) return null;
-                if (!attachFileToParentMod(rsFile, project, crateRoot)) return null;
-                return rsFile;
-            });
-        });
+        return OpenApiUtil.runWriteCommandAction(project, RefactoringLocalize.moveTitle(), () -> createNewFile(filePath, virtualFile -> {
+            PsiFile psiFile = VirtualFileExtUtil.toPsiFile(virtualFile, project);
+            if (psiFile == null) return null;
+            RsFile rsFile = psiFile instanceof RsFile ? (RsFile) psiFile : null;
+            if (rsFile == null) return null;
+            if (!attachFileToParentMod(rsFile, project, crateRoot)) return null;
+            return rsFile;
+        }));
     }
 
+    @RequiredReadAction
     private static boolean attachFileToParentMod(@Nonnull RsFile file, @Nonnull Project project, @Nullable RsMod crateRoot) {
         if (file.isCrateRoot()) return true;
         consulo.language.psi.PsiDirectory parentModOwningDirectory;
@@ -295,10 +310,8 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
      * Creates the file and its missing directories through the virtual file system - the path may be one of a remote platform
      */
     @Nullable
-    private static <T> T createNewFile(
-        @Nonnull Path filePath,
-        @Nonnull java.util.function.Function<VirtualFile, T> action
-    ) {
+    @RequiredWriteAction
+    private static <T> T createNewFile(@Nonnull Path filePath, @Nonnull Function<VirtualFile, T> action) {
         VirtualFileManager fileManager = VirtualFileManager.getInstance();
         List<String> directoriesToCreate = new ArrayList<>();
         Path current = filePath.getParent();
@@ -355,8 +368,8 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         public void render(@Nonnull ColoredTreeCellRenderer renderer) {
             String description;
             if (member instanceof RsModItem) {
-                String modName = ((RsModItem) member).getName();
-                description = RsBundle.message("mod.0", modName != null ? modName : "");
+                String modName = member.getName();
+                description = RustLocalize.mod0(StringUtil.notNullize(modName)).get();
             } else {
                 StringBuilder sb = new StringBuilder();
                 RsDocumentationProvider.signature(member, sb);
@@ -368,8 +381,9 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         }
 
         @Override
-        public @Nonnull consulo.ui.image.Image getIcon() {
-            return consulo.language.icon.IconDescriptorUpdaters.getIcon(member, 0);
+        @RequiredReadAction
+        public @Nonnull Image getIcon() {
+            return IconDescriptorUpdaters.getIcon(member, 0);
         }
     }
 
@@ -392,20 +406,22 @@ public class RsMoveTopLevelItemsDialog extends RefactoringDialog {
         @Override
         public void render(@Nonnull ColoredTreeCellRenderer renderer) {
             String name = item.getName();
-            String keyword = null;
-            if (item instanceof RsStructItem) keyword = RsBundle.message("struct");
-            else if (item instanceof RsEnumItem) keyword = RsBundle.message("enum");
-            else if (item instanceof RsTypeAlias) keyword = RsBundle.message("type2");
-            else if (item instanceof RsTraitItem) keyword = RsBundle.message("trait");
+            LocalizeValue keyword = switch (item) {
+                case RsStructItem _ -> RustLocalize.keywordStruct();
+                case RsEnumItem _ -> RustLocalize.keywordEnum();
+                case RsTypeAlias _ -> RustLocalize.keywordType();
+                case RsTraitItem _ -> RustLocalize.keywordTrait();
+                default -> LocalizeValue.empty();
+            };
 
-            if (name == null || keyword == null) {
-                renderer.append(RsBundle.message("item.and.impls"), SimpleTextAttributes.REGULAR_ATTRIBUTES);
+            if (name == null || keyword.isEmpty()) {
+                renderer.append(RustLocalize.itemAndImpls(), SimpleTextAttributes.REGULAR_ATTRIBUTES);
                 return;
             }
 
-            renderer.append(keyword + " ", SimpleTextAttributes.REGULAR_ATTRIBUTES);
+            renderer.append(LocalizeValue.join(keyword, LocalizeValue.space()), SimpleTextAttributes.REGULAR_ATTRIBUTES);
             renderer.append(name, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES);
-            renderer.append(RsBundle.message("and.impls"), SimpleTextAttributes.REGULAR_ATTRIBUTES);
+            renderer.append(RustLocalize.andImpls(), SimpleTextAttributes.REGULAR_ATTRIBUTES);
         }
 
         @Override

@@ -2164,8 +2164,6 @@ signature:
     text: 'Signature:'
 status.bar.text.rebuilt.defmap.for.in.ms:
     text: 'Rebuilt DefMap for {0} in {1} ms'
-struct:
-    text: 'struct'
 structs.deriving.default:
     text: 'Structs deriving Default'
 structs.with.a.u8.field:
@@ -2214,16 +2212,20 @@ tooltip.valid.abis:
     text: 'valid ABIs: {0}'
 tooltip.visibility.restriction.with.module.path.should.start.with.in.keyword:
     text: 'Visibility restriction with module path should start with `in` keyword'
-trait:
+keyword.enum:
+    text: 'enum'
+keyword.struct:
+    text: 'struct'
+keyword.trait:
     text: 'trait'
+keyword.type:
+    text: 'type'
 try.macro.usage:
     text: 'try! macro usage'
 type:
     text: 'Type'
 type.0:
     text: 'Type: {0}'
-type2:
-    text: 'type'
 unreachable.patterns:
     text: 'Unreachable patterns'
 unsafe.cstring.pointer:

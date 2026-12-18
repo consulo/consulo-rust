@@ -2,11 +2,11 @@
  * Use of this source code is governed by the MIT license that can be
  * found in the LICENSE file.
  */
-
 package org.rust.openapiext;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.Application;
-import consulo.application.ApplicationManager;
 import consulo.application.ReadAction;
 import consulo.application.dumb.IndexNotReadyException;
 import consulo.application.event.ApplicationListener;
@@ -17,7 +17,6 @@ import consulo.application.progress.ProgressManager;
 import consulo.application.util.ApplicationUtil;
 import consulo.application.util.RecursionManager;
 import consulo.application.util.concurrent.AppExecutorUtil;
-import consulo.application.util.function.ThrowableComputable;
 import consulo.codeEditor.Editor;
 import consulo.component.ProcessCanceledException;
 import consulo.dataContext.DataContext;
@@ -25,24 +24,30 @@ import consulo.disposer.Disposable;
 import consulo.disposer.Disposer;
 import consulo.document.Document;
 import consulo.document.FileDocumentManager;
-import consulo.language.editor.CommonDataKeys;
 import consulo.language.editor.WriteCommandAction;
-import consulo.language.psi.*;
+import consulo.language.psi.PsiDirectory;
+import consulo.language.psi.PsiDocumentManager;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
+import consulo.language.psi.PsiManager;
+import consulo.language.psi.SmartPointerManager;
+import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.StubIndex;
 import consulo.language.psi.stub.StubIndexKey;
+import consulo.localize.LocalizeValue;
 import consulo.module.Module;
 import consulo.module.ModuleManager;
 import consulo.project.DumbService;
 import consulo.project.Project;
 import consulo.ui.ModalityState;
-import consulo.ui.ex.awt.UIUtil;
+import consulo.ui.annotation.RequiredUIAccess;
+import consulo.ui.style.StyleManager;
 import consulo.undoRedo.CommandProcessor;
 import consulo.util.dataholder.Key;
 import consulo.util.dataholder.UserDataHolder;
 import consulo.util.io.FileUtil;
 import consulo.util.jdom.JDOMUtil;
-import consulo.util.lang.EmptyRunnable;
 import consulo.util.lang.Pair;
 import consulo.util.lang.StringUtil;
 import consulo.virtualFileSystem.VirtualFile;
@@ -60,8 +65,14 @@ import java.lang.ref.SoftReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
-import java.util.concurrent.Callable;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
@@ -78,23 +89,23 @@ public final class OpenApiUtil {
     // --- Property-style accessors ---
 
     public static boolean isUnitTestMode() {
-        return ApplicationManager.getApplication().isUnitTestMode();
+        return Application.get().isUnitTestMode();
     }
 
     public static boolean isHeadlessEnvironment() {
-        return ApplicationManager.getApplication().isHeadlessEnvironment();
+        return Application.get().isHeadlessEnvironment();
     }
 
     public static boolean isDispatchThread() {
-        return ApplicationManager.getApplication().isDispatchThread();
+        return Application.get().isDispatchThread();
     }
 
     public static boolean isInternal() {
-        return ApplicationManager.getApplication().isInternal();
+        return Application.get().isInternal();
     }
 
     public static boolean isUnderDarkTheme() {
-        return UIUtil.isUnderDarkTheme();
+        return StyleManager.get().getCurrentStyle().isDark();
     }
 
     // --- Write command actions ---
@@ -108,11 +119,11 @@ public final class OpenApiUtil {
      * @param command     the write action to perform
      */
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull String commandName,
+                                              @Nonnull LocalizeValue commandName,
                                               @Nonnull PsiFile[] files,
-                                              @Nonnull Supplier<T> command) {
+                                              @Nonnull @RequiredWriteAction Supplier<T> command) {
         return WriteCommandAction.writeCommandAction(project)
-            .withName(commandName)
+            .withName(commandName.get())
             .compute(command::get);
     }
 
@@ -120,8 +131,8 @@ public final class OpenApiUtil {
      * Overload without files parameter.
      */
     public static <T> T runWriteCommandAction(@Nonnull Project project,
-                                              @Nonnull String commandName,
-                                              @Nonnull Supplier<T> command) {
+                                              @Nonnull LocalizeValue commandName,
+                                              @Nonnull @RequiredWriteAction Supplier<T> command) {
         return runWriteCommandAction(project, commandName, new PsiFile[0], command);
     }
 
@@ -129,8 +140,8 @@ public final class OpenApiUtil {
      * Overload accepting a Runnable (void action) without files parameter.
      */
     public static void runWriteCommandAction(@Nonnull Project project,
-                                             @Nonnull String commandName,
-                                             @Nonnull Runnable command) {
+                                             @Nonnull LocalizeValue commandName,
+                                             @Nonnull @RequiredWriteAction Runnable command) {
         runWriteCommandAction(project, commandName, new PsiFile[0], () -> {
             command.run();
             return null;
@@ -140,10 +151,9 @@ public final class OpenApiUtil {
     /**
      * Modification of runUndoTransparentWriteAction which applies formatting to modified code.
      */
-    public static void runUndoTransparentWriteCommandAction(@Nonnull Project project, @Nonnull Runnable command) {
-        CommandProcessor.getInstance().runUndoTransparentAction(() ->
-            WriteCommandAction.runWriteCommandAction(project, command)
-        );
+    @RequiredUIAccess
+    public static void runUndoTransparentWriteCommandAction(@Nonnull Project project, @Nonnull @RequiredWriteAction Runnable command) {
+        CommandProcessor.getInstance().runUndoTransparentAction(() -> WriteCommandAction.runWriteCommandAction(project, command));
     }
 
     // --- Project utilities ---
@@ -168,38 +178,38 @@ public final class OpenApiUtil {
     // --- Access checks ---
 
     public static void checkWriteAccessAllowed() {
-        if (!ApplicationManager.getApplication().isWriteAccessAllowed()) {
+        if (!Application.get().isWriteAccessAllowed()) {
             throw new IllegalStateException("Needs write action");
         }
     }
 
     public static void checkWriteAccessNotAllowed() {
-        if (ApplicationManager.getApplication().isWriteAccessAllowed()) {
+        if (Application.get().isWriteAccessAllowed()) {
             throw new IllegalStateException("Write access should not be allowed");
         }
     }
 
     @Deprecated
     public static void checkReadAccessAllowed() {
-        if (!ApplicationManager.getApplication().isReadAccessAllowed()) {
+        if (!Application.get().isReadAccessAllowed()) {
             throw new IllegalStateException("Needs read action");
         }
     }
 
     public static void checkReadAccessNotAllowed() {
-        if (ApplicationManager.getApplication().isReadAccessAllowed()) {
+        if (Application.get().isReadAccessAllowed()) {
             throw new IllegalStateException("Read access should not be allowed");
         }
     }
 
     public static void checkIsDispatchThread() {
-        if (!ApplicationManager.getApplication().isDispatchThread()) {
+        if (!Application.get().isDispatchThread()) {
             throw new IllegalStateException("Should be invoked on the Swing dispatch thread");
         }
     }
 
     public static void checkIsBackgroundThread() {
-        if (ApplicationManager.getApplication().isDispatchThread()) {
+        if (Application.get().isDispatchThread()) {
             throw new IllegalStateException("Long running operation invoked on UI thread");
         }
     }
@@ -211,7 +221,7 @@ public final class OpenApiUtil {
     }
 
     public static void checkCommitIsNotInProgress(@Nonnull Project project) {
-        Application app = ApplicationManager.getApplication();
+        Application app = project.getApplication();
         if ((app.isUnitTestMode() || app.isInternal()) && app.isDispatchThread()) {
             // Not checked: there is no public way to query whether a PSI commit is in progress.
             // Accessing indices during PSI event processing hurts typing performance.
@@ -274,16 +284,19 @@ public final class OpenApiUtil {
     }
 
     @Nullable
+    @RequiredReadAction
     public static PsiFile toPsiFile(@Nonnull VirtualFile file, @Nonnull Project project) {
         return PsiManager.getInstance(project).findFile(file);
     }
 
     @Nullable
+    @RequiredReadAction
     public static PsiDirectory toPsiDirectory(@Nonnull VirtualFile file, @Nonnull Project project) {
         return PsiManager.getInstance(project).findDirectory(file);
     }
 
     @Nullable
+    @RequiredReadAction
     public static PsiFile toPsiFile(@Nonnull Document document, @Nonnull Project project) {
         return PsiDocumentManager.getInstance(project).getPsiFile(document);
     }
@@ -375,35 +388,27 @@ public final class OpenApiUtil {
     @Nonnull
     public static <T> T runWithCheckCanceled(@Nonnull Supplier<T> callable) {
         try {
-            return ApplicationUtil.runWithCheckCanceled(
-                (Callable<T>) callable::get,
-                ProgressManager.getInstance().getProgressIndicator()
-            );
+            return ApplicationUtil.runWithCheckCanceled(callable::get, ProgressManager.getInstance().getProgressIndicator());
         }
         catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    public static <T> T computeWithCancelableProgress(@Nonnull Project project,
-                                                      @Nonnull String title,
-                                                      @Nonnull Supplier<T> supplier) {
+    public static <T> T computeWithCancelableProgress(@Nonnull Project project, @Nonnull LocalizeValue title, @Nonnull Supplier<T> supplier) {
         if (isUnitTestMode()) {
             return supplier.get();
         }
         try {
-            return ProgressManager.getInstance().runProcessWithProgressSynchronously(
-                (ThrowableComputable<T, Exception>) supplier::get, title, true, project
-            );
+            return ProgressManager.getInstance()
+                .runProcessWithProgressSynchronously(supplier::get, title, true, project);
         }
         catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    public static boolean runWithCancelableProgress(@Nonnull Project project,
-                                                    @Nonnull String title,
-                                                    @Nonnull Runnable process) {
+    public static boolean runWithCancelableProgress(@Nonnull Project project, @Nonnull LocalizeValue title, @Nonnull Runnable process) {
         if (isUnitTestMode()) {
             process.run();
             return true;
@@ -457,7 +462,7 @@ public final class OpenApiUtil {
         @Nonnull Function<ProgressIndicator, T> action
     ) {
         indicator.checkCanceled();
-        if (isUnitTestMode() && ApplicationManager.getApplication().isReadAccessAllowed()) {
+        if (isUnitTestMode() && Application.get().isReadAccessAllowed()) {
             return action.apply(indicator);
         }
         else {
@@ -468,13 +473,11 @@ public final class OpenApiUtil {
         boolean success;
         do {
             RsSensitiveProgressWrapper wrappedIndicator = new RsSensitiveProgressWrapper(indicator);
-            success = runWithWriteActionPriority(wrappedIndicator, () -> {
-                result[0] = action.apply(wrappedIndicator);
-            });
+            success = runWithWriteActionPriority(wrappedIndicator, () -> result[0] = action.apply(wrappedIndicator));
             if (!success) {
                 indicator.checkCanceled();
                 // wait for write action to complete
-                ApplicationManager.getApplication().runReadAction(EmptyRunnable.getInstance());
+                ReadAction.run(() -> {});
             }
         }
         while (!success);
@@ -494,7 +497,7 @@ public final class OpenApiUtil {
     public static boolean runWithWriteActionPriority(@Nonnull ProgressIndicator indicator, @Nonnull Runnable action) {
         Disposable listenerDisposable = Disposable.newDisposable("RsWriteActionPriority");
         try {
-            ApplicationManager.getApplication().addApplicationListener(new ApplicationListener() {
+            Application.get().addApplicationListener(new ApplicationListener() {
                 @Override
                 public void beforeWriteActionStart(Object actionClass) {
                     indicator.cancel();
@@ -519,13 +522,10 @@ public final class OpenApiUtil {
     }
 
     @Nonnull
-    public static <T> T computeInReadActionWithWriteActionPriority(@Nonnull ProgressIndicator indicator,
-                                                                   @Nonnull Supplier<T> action) {
+    public static <T> T computeInReadActionWithWriteActionPriority(@Nonnull ProgressIndicator indicator, @Nonnull Supplier<T> action) {
         @SuppressWarnings("unchecked")
         T[] result = (T[]) new Object[1];
-        boolean success = runInReadActionWithWriteActionPriority(indicator, () -> {
-            result[0] = action.get();
-        });
+        boolean success = runInReadActionWithWriteActionPriority(indicator, () -> result[0] = action.get());
         if (!success) {
             throw new ProcessCanceledException();
         }
@@ -567,20 +567,21 @@ public final class OpenApiUtil {
 
     @Nullable
     public static PsiFile getPsiFile(@Nonnull DataContext context) {
-        return context.getData(CommonDataKeys.PSI_FILE);
+        return context.getData(PsiFile.KEY);
     }
 
     @Nullable
     public static Editor getEditor(@Nonnull DataContext context) {
-        return context.getData(CommonDataKeys.EDITOR);
+        return context.getData(Editor.KEY);
     }
 
     @Nullable
     public static Project getProject(@Nonnull DataContext context) {
-        return context.getData(CommonDataKeys.PROJECT);
+        return context.getData(Project.KEY);
     }
 
     @Nullable
+    @RequiredReadAction
     public static PsiElement getElementUnderCaretInEditor(@Nonnull DataContext context) {
         PsiFile psiFile = getPsiFile(context);
         if (psiFile == null) {
@@ -689,7 +690,7 @@ public final class OpenApiUtil {
             uiContinuation.accept(result);
         }
         else {
-            ReadAction.nonBlocking((Callable<R>) block::get)
+            ReadAction.nonBlocking(block::get)
                 .inSmartMode(project)
                 .expireWith(RsPluginDisposable.getInstance(project))
                 .finishOnUiThread(app -> ModalityState.any(), uiContinuation::accept)
@@ -698,6 +699,4 @@ public final class OpenApiUtil {
     }
 
     // --- Settings dialog ---
-
-
 }
