@@ -5,12 +5,20 @@
 package org.rust.ide.refactoring.changeSignature;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.configurable.ConfigurationException;
 import consulo.document.event.DocumentEvent;
 import consulo.document.event.DocumentListener;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
-import consulo.language.editor.refactoring.changeSignature.*;
+import consulo.language.editor.refactoring.changeSignature.CallerChooserBase;
+import consulo.language.editor.refactoring.changeSignature.ChangeSignatureDialogBase;
+import consulo.language.editor.refactoring.changeSignature.FormParameterRowEditor;
+import consulo.language.editor.refactoring.changeSignature.MethodDescriptor;
+import consulo.language.editor.refactoring.changeSignature.MethodNodeBase;
+import consulo.language.editor.refactoring.changeSignature.ParameterInfo;
+import consulo.language.editor.refactoring.changeSignature.ParameterRowEditor;
+import consulo.language.editor.refactoring.changeSignature.ParameterTableModelItemBase;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.editor.refactoring.ui.ComboBoxVisibilityPanel;
+import consulo.language.editor.ui.VisibilityPanelBase;
 import consulo.language.file.LanguageFileType;
 import consulo.language.psi.PsiCodeFragment;
 import consulo.language.psi.PsiDocumentManager;
@@ -18,13 +26,12 @@ import consulo.language.psi.PsiElement;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.rust.localize.RustLocalize;
+import consulo.ui.CheckBox;
+import consulo.ui.Component;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.ui.ex.awt.ComboBox;
-import consulo.ui.ex.awt.JBUI;
-import consulo.ui.ex.awt.tree.Tree;
-import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-import net.miginfocom.swing.MigLayout;
+import consulo.ui.layout.HorizontalLayout;
+import consulo.ui.layout.VerticalLayout;
+import org.jspecify.annotations.Nullable;
 import org.rust.lang.RsFileType;
 import org.rust.lang.core.imports.ImportUtils;
 import org.rust.lang.core.names.RsNamesValidator;
@@ -39,22 +46,22 @@ import org.rust.lang.core.psi.impl.RsExpressionCodeFragment;
 import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.impl.RsTypeReferenceCodeFragment;
 
-import javax.swing.*;
-import java.awt.*;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class RsChangeSignatureDialog {
-    @Nullable
-    private static Consumer<RsChangeFunctionSignatureConfig> MOCK = null;
+    private static @Nullable Consumer<RsChangeFunctionSignatureConfig> MOCK = null;
 
     private RsChangeSignatureDialog() {
     }
 
     @RequiredUIAccess
-    public static void showChangeFunctionSignatureDialog(@Nonnull Project project, @Nonnull RsChangeFunctionSignatureConfig config) {
+    public static void showChangeFunctionSignatureDialog(Project project, RsChangeFunctionSignatureConfig config) {
         if (org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
             Consumer<RsChangeFunctionSignatureConfig> mock = MOCK;
             if (mock == null) {
@@ -64,11 +71,11 @@ public final class RsChangeSignatureDialog {
             RsChangeSignatureProcessor.runChangeSignatureRefactoring(config);
         }
         else {
-            new ChangeSignatureDialogImpl(project, new SignatureDescriptor(config)).show();
+            new ChangeSignatureDialogImpl(project, new SignatureDescriptor(config)).showAsync();
         }
     }
 
-    public static void withMockChangeFunctionSignature(@Nonnull Consumer<RsChangeFunctionSignatureConfig> mock, @Nonnull Runnable action) {
+    public static void withMockChangeFunctionSignature(Consumer<RsChangeFunctionSignatureConfig> mock, Runnable action) {
         MOCK = mock;
         try {
             action.run();
@@ -79,14 +86,12 @@ public final class RsChangeSignatureDialog {
     }
 
     private static class SignatureParameter implements ParameterInfo {
-        @Nonnull
         private final Parameter myParameter;
 
-        SignatureParameter(@Nonnull Parameter parameter) {
+        SignatureParameter(Parameter parameter) {
             myParameter = parameter;
         }
 
-        @Nonnull
         public Parameter getParameter() {
             return myParameter;
         }
@@ -129,22 +134,24 @@ public final class RsChangeSignatureDialog {
     }
 
     private static class SignatureDescriptor implements MethodDescriptor<SignatureParameter, String> {
-        @Nonnull
         private final RsChangeFunctionSignatureConfig myConfig;
-        @Nonnull
         private final RsFunction myFunction;
+        private final String myVisibility;
+        private final boolean myAllowsVisibilityChange;
 
-        SignatureDescriptor(@Nonnull RsChangeFunctionSignatureConfig config) {
+        @RequiredReadAction
+        SignatureDescriptor(RsChangeFunctionSignatureConfig config) {
             myConfig = config;
             myFunction = config.getFunction();
+            RsVis visibility = config.getVisibility();
+            myVisibility = visibility != null ? visibility.getText() : "";
+            myAllowsVisibilityChange = config.getAllowsVisibilityChange();
         }
 
-        @Nonnull
         public RsChangeFunctionSignatureConfig getConfig() {
             return myConfig;
         }
 
-        @Nonnull
         public RsFunction getFunction() {
             return myFunction;
         }
@@ -154,10 +161,9 @@ public final class RsChangeSignatureDialog {
             return myConfig.getName();
         }
 
-        @Nonnull
         @Override
-        public java.util.List<SignatureParameter> getParameters() {
-            java.util.List<SignatureParameter> result = new java.util.ArrayList<>();
+        public List<SignatureParameter> getParameters() {
+            List<SignatureParameter> result = new ArrayList<>();
             for (Parameter p : myConfig.getParameters()) {
                 result.add(new SignatureParameter(p));
             }
@@ -176,12 +182,12 @@ public final class RsChangeSignatureDialog {
 
         @Override
         public String getVisibility() {
-            return "";
+            return myVisibility;
         }
 
         @Override
         public boolean canChangeVisibility() {
-            return false;
+            return myAllowsVisibilityChange;
         }
 
         @Override
@@ -201,7 +207,7 @@ public final class RsChangeSignatureDialog {
     }
 
     private static class ModelItem extends ParameterTableModelItemBase<SignatureParameter> {
-        ModelItem(@Nonnull RsMod importContext, @Nonnull SignatureParameter parameter) {
+        ModelItem(RsMod importContext, SignatureParameter parameter) {
             super(
                 parameter,
                 createTypeCodeFragment(importContext, parameter.getParameter().parseTypeReference()),
@@ -215,109 +221,40 @@ public final class RsChangeSignatureDialog {
         }
     }
 
-    private static class TableModel extends ParameterTableModelBase<SignatureParameter, ModelItem> {
-        @Nonnull
-        private final SignatureDescriptor myDescriptor;
-        @Nonnull
-        private final RsPsiFactory myFactory;
-        @Nonnull
-        private final RsMod myImportContext;
-
-        TableModel(@Nonnull SignatureDescriptor descriptor, @Nonnull Runnable onUpdate) {
-            super(
-                descriptor.getFunction(),
-                descriptor.getFunction(),
-                new NameColumn<>(descriptor.getFunction().getProject(), RustLocalize.columnNamePattern()),
-                new SignatureTypeColumn(descriptor),
-                new SignatureDefaultValueColumn(descriptor)
-            );
-            myDescriptor = descriptor;
-            myFactory = new RsPsiFactory(descriptor.getFunction().getProject());
-            myImportContext = ImportUtils.createVirtualImportContext(descriptor.getFunction());
-            addTableModelListener(e -> onUpdate.run());
-        }
-
-        @Override
-        protected ModelItem createRowItem(@Nullable SignatureParameter parameterInfo) {
-            SignatureParameter parameter;
-            if (parameterInfo == null) {
-                Parameter newParameter = new Parameter(
-                    myFactory,
-                    "p" + myDescriptor.getParametersCount(),
-                    new ParameterProperty.Empty<>()
-                );
-                myDescriptor.getConfig().getParameters().add(newParameter);
-                parameter = new SignatureParameter(newParameter);
-            }
-            else {
-                parameter = parameterInfo;
-            }
-            return new ModelItem(myImportContext, parameter);
-        }
-
-        @SuppressWarnings("UnstableApiUsage")
-        @Override
-        public void removeRow(int index) {
-            myDescriptor.getConfig().getParameters().remove(index);
-            super.removeRow(index);
-        }
-
-        @Override
-        public void fireTableRowsUpdated(int firstRow, int lastRow) {
-            java.util.List<Parameter> parameters = myDescriptor.getConfig().getParameters();
-            Parameter tmp = parameters.get(firstRow);
-            parameters.set(firstRow, parameters.get(lastRow));
-            parameters.set(lastRow, tmp);
-            super.fireTableRowsUpdated(firstRow, lastRow);
-        }
-
-        private static class SignatureTypeColumn extends TypeColumn<SignatureParameter, ModelItem> {
-            SignatureTypeColumn(@Nonnull SignatureDescriptor descriptor) {
-                super(descriptor.getFunction().getProject(), RsFileType.INSTANCE);
-            }
-
-            @Override
-            @RequiredReadAction
-            public void setValue(ModelItem item, PsiCodeFragment value) {
-                if (value instanceof RsTypeReferenceCodeFragment fragment && item != null) {
-                    item.parameter.getParameter().setType(
-                        ParameterProperty.fromText(fragment.getTypeReference(), fragment.getText())
-                    );
-                }
-            }
-        }
-
-        private static class SignatureDefaultValueColumn extends DefaultValueColumn<SignatureParameter, ModelItem> {
-            SignatureDefaultValueColumn(@Nonnull SignatureDescriptor descriptor) {
-                super(descriptor.getFunction().getProject(), RsFileType.INSTANCE);
-            }
-
-            @Override
-            @RequiredReadAction
-            public void setValue(ModelItem item, PsiCodeFragment value) {
-                if (value instanceof RsExpressionCodeFragment fragment && item != null) {
-                    item.parameter.getParameter().setDefaultValue(
-                        ParameterProperty.fromText(fragment.getExpr(), fragment.getText())
-                    );
-                }
-            }
-        }
-    }
-
     private static class ChangeSignatureDialogImpl
-        extends ChangeSignatureDialogBase<SignatureParameter, RsFunction, String, SignatureDescriptor, ModelItem, TableModel> {
+        extends ChangeSignatureDialogBase<SignatureParameter, RsFunction, String, SignatureDescriptor, ModelItem> {
 
-        private boolean myIsValid = true;
-        @Nullable
-        private VisibilityComboBox myVisibilityComboBox = null;
+        private @Nullable RsPsiFactory myFactory;
+        private @Nullable RsMod myImportContext;
+        private volatile boolean myAsync;
+        private volatile boolean myUnsafe;
 
-        ChangeSignatureDialogImpl(@Nonnull Project project, @Nonnull SignatureDescriptor descriptor) {
+        ChangeSignatureDialogImpl(Project project, SignatureDescriptor descriptor) {
             super(project, descriptor, false, descriptor.getFunction());
+            myAsync = descriptor.getConfig().isAsync();
+            myUnsafe = descriptor.getConfig().isUnsafe();
         }
 
-        @Nonnull
         private RsChangeFunctionSignatureConfig getConfig() {
             return myMethod.getConfig();
+        }
+
+        private RsPsiFactory getFactory() {
+            RsPsiFactory factory = myFactory;
+            if (factory == null) {
+                factory = new RsPsiFactory(myProject);
+                myFactory = factory;
+            }
+            return factory;
+        }
+
+        private RsMod getImportContext() {
+            RsMod importContext = myImportContext;
+            if (importContext == null) {
+                importContext = ImportUtils.createVirtualImportContext(myMethod.getFunction());
+                myImportContext = importContext;
+            }
+            return importContext;
         }
 
         @Override
@@ -325,188 +262,155 @@ public final class RsChangeSignatureDialog {
             return RsFileType.INSTANCE;
         }
 
-        // Note: placeReturnTypeBeforeName not overridable in this SDK version
-        // protected boolean placeReturnTypeBeforeName() { return false; }
-
-        @Nullable
         @Override
-        @RequiredReadAction
-        protected JComponent createNorthPanel() {
-            JComponent panel = super.createNorthPanel();
-            if (panel == null) {
-                return null;
-            }
-            myNameField.setPreferredWidth(-1);
-            myReturnTypeField.setPreferredWidth(-1);
+        @RequiredUIAccess
+        protected Component createNorthComponent() {
+            Component north = super.createNorthComponent();
 
-            if (getConfig().getAllowsVisibilityChange()) {
-                JPanel visibilityPanel = new JPanel(new BorderLayout(0, 2));
-                JLabel visibilityLabel = new JLabel(RustLocalize.visibility().get());
-                visibilityPanel.add(visibilityLabel, BorderLayout.NORTH);
-
-                VisibilityComboBox visibility = new VisibilityComboBox(getProject(), getConfig().getVisibility(), this::updateSignature);
-                visibilityLabel.setLabelFor(visibility.getComponent());
-                visibilityPanel.add(visibility.getComponent(), BorderLayout.SOUTH);
-                myVisibilityComboBox = visibility;
-
-                GridBagLayout layout = (GridBagLayout) panel.getLayout();
-                GridBagConstraints nameConstraints = (GridBagConstraints) layout.getConstraints(myNamePanel).clone();
-                nameConstraints.gridx = 1;
-                layout.setConstraints(myNamePanel, nameConstraints);
-
-                JComponent returnTypePanel = myReturnTypeField.getParent() instanceof JComponent ? (JComponent) myReturnTypeField.getParent() : null;
-                if (returnTypePanel != null) {
-                    GridBagConstraints returnTypeConstraints = (GridBagConstraints) layout.getConstraints(returnTypePanel).clone();
-                    returnTypeConstraints.gridx = 2;
-                    layout.setConstraints(returnTypePanel, returnTypeConstraints);
-                }
-
-                GridBagConstraints gbc = new GridBagConstraints(
-                    0, 0, 1, 1, 1.0, 1.0,
-                    GridBagConstraints.WEST,
-                    GridBagConstraints.HORIZONTAL,
-                    JBUI.emptyInsets(),
-                    0, 0
-                );
-                panel.add(visibilityPanel, gbc);
-            }
-            return panel;
-        }
-
-        @Nonnull
-        protected JPanel createSouthAdditionalPanel() {
-            JCheckBox asyncBox = new JCheckBox(RustLocalize.checkboxAsync().get(), getConfig().isAsync());
-            asyncBox.addChangeListener(e -> {
-                getConfig().setAsync(asyncBox.isSelected());
-                updateSignature();
-            });
-            JCheckBox unsafeBox = new JCheckBox(RustLocalize.checkboxUnsafe().get(), getConfig().isUnsafe());
-            unsafeBox.addChangeListener(e -> {
-                getConfig().setUnsafe(unsafeBox.isSelected());
+            CheckBox asyncBox = CheckBox.create(RustLocalize.checkboxAsync(), myAsync);
+            asyncBox.addValueListener(event -> {
+                myAsync = asyncBox.getValueOrError();
                 updateSignature();
             });
 
-            JPanel p = new JPanel();
-            p.setLayout(new MigLayout("align center center, insets 0 " + JBUI.scale(10) + " 0 0"));
-            p.add(asyncBox);
-            p.add(unsafeBox);
-            return p;
+            CheckBox unsafeBox = CheckBox.create(RustLocalize.checkboxUnsafe(), myUnsafe);
+            unsafeBox.addValueListener(event -> {
+                myUnsafe = unsafeBox.getValueOrError();
+                updateSignature();
+            });
+
+            return VerticalLayout.create()
+                .add(north)
+                .add(HorizontalLayout.create().add(asyncBox).add(unsafeBox));
         }
 
-        @Nonnull
         @Override
-        protected TableModel createParametersInfoModel(@Nonnull SignatureDescriptor descriptor) {
-            return new TableModel(descriptor, this::updateSignature);
+        protected ModelItem createItem(@Nullable SignatureParameter parameter) {
+            SignatureParameter info = parameter;
+            if (info == null) {
+                info = new SignatureParameter(new Parameter(
+                    getFactory(),
+                    "p" + getItems().size(),
+                    new ParameterProperty.Empty<>()
+                ));
+            }
+            return new ModelItem(getImportContext(), info);
         }
 
-        @Nonnull
+        @Override
+        @RequiredUIAccess
+        protected ParameterRowEditor createRowEditor(ModelItem item) {
+            FormParameterRowEditor editor = new FormParameterRowEditor(myProject);
+            editor.addText(RustLocalize.columnNamePattern(), item.parameter.getName(), getFileType(), item.parameter::setName);
+            editor.addCodeFragment(RefactoringLocalize.columnNameType(), item.typeCodeFragment, getFileType());
+            if (item.parameter.getOldIndex() < 0) {
+                editor.nextRow();
+                editor.addCodeFragment(RefactoringLocalize.columnNameDefaultValue(), item.defaultValueCodeFragment, getFileType());
+            }
+            return editor;
+        }
+
+        @Override
+        @RequiredUIAccess
+        protected LocalizeValue getRowPresentation(ModelItem item) {
+            StringBuilder builder = new StringBuilder(item.parameter.getName());
+            String type = getFragmentText(item.typeCodeFragment);
+            if (!type.isEmpty()) {
+                builder.append(": ").append(type);
+            }
+            String defaultValue = getFragmentText(item.defaultValueCodeFragment);
+            if (!defaultValue.isEmpty()) {
+                builder.append(" = ").append(defaultValue);
+            }
+            return LocalizeValue.of(builder.toString());
+        }
+
         @Override
         protected BaseRefactoringProcessor createRefactoringProcessor() {
             return new RsChangeSignatureProcessor(getProject(), getConfig().createChangeInfo());
         }
 
-        @Nonnull
         @Override
         protected PsiCodeFragment createReturnTypeCodeFragment() {
+            RsFunction function = myMethod.getFunction();
             return createTypeCodeFragment(
-                ImportUtils.createVirtualImportContext(myMethod.getFunction()),
-                myMethod.getFunction().getRetType() != null ? myMethod.getFunction().getRetType().getTypeReference() : null
+                getImportContext(),
+                function.getRetType() != null ? function.getRetType().getTypeReference() : null
             );
         }
 
-        @Nullable
         @Override
-        protected CallerChooserBase<RsFunction> createCallerChooser(
-            String title,
-            Tree treeToReuse,
+        protected @Nullable CallerChooserBase<RsFunction> createCallerChooser(
+            LocalizeValue title,
+            @Nullable MethodNodeBase<RsFunction> previousRoot,
             Consumer<Set<RsFunction>> callback
         ) {
             return null;
         }
 
-        @Nullable
         @Override
-        protected String validateAndCommitData() {
-            getConfig().getFunction().getProject().getService(RsPsiManager.class).incRustStructureModificationCount();
-            return validateAndUpdateData().getNullIfEmpty();
+        @RequiredUIAccess
+        protected @Nullable LocalizeValue validateAndCommitData() {
+            Supplier<LocalizeValue> commit = this::commitData;
+            LocalizeValue error = myProject.getApplication().runReadAction(commit);
+            return error.isEmpty() ? null : error;
         }
 
-        @Override
-        protected boolean areButtonsValid() {
-            return myIsValid;
-        }
+        @RequiredReadAction
+        private LocalizeValue commitData() {
+            RsChangeFunctionSignatureConfig config = getConfig();
+            config.getFunction().getProject().getService(RsPsiManager.class).incRustStructureModificationCount();
 
-        @Override
-        protected void updateSignature() {
-            updateState();
-            super.updateSignature();
-        }
-
-        @Override
-        protected void updateSignatureAlarmFired() {
-            super.updateSignatureAlarmFired();
-            validateButtons();
-        }
-
-        @Override
-        protected void canRun() throws ConfigurationException {
-            LocalizeValue error = validateAndUpdateData();
-            if (error.isNotEmpty()) {
-                throw new ConfigurationException(error);
+            String functionName = getMethodName();
+            if (!validateName(functionName)) {
+                return RustLocalize.dialogMessageFunctionNameMustBeValidRustIdentifier();
             }
-            super.canRun();
-        }
+            config.setName(functionName);
 
-        private void updateState() {
-            myIsValid = validateAndUpdateData().isEmpty();
-        }
+            RsTypeReference returnType;
+            if (getFragmentText(myReturnTypeCodeFragment).isEmpty()) {
+                returnType = getFactory().createType("()");
+            }
+            else {
+                returnType = myReturnTypeCodeFragment instanceof RsTypeReferenceCodeFragment fragment ? fragment.getTypeReference() : null;
+            }
+            if (returnType == null) {
+                return RustLocalize.dialogMessageFunctionReturnTypeMustBeValidRustType();
+            }
+            config.setReturnTypeDisplay(returnType);
 
-        @SuppressWarnings("UnstableApiUsage")
-        private LocalizeValue validateAndUpdateData() {
-            RsPsiFactory factory = new RsPsiFactory(getConfig().getFunction().getProject());
-
-            if (myNameField != null) {
-                String functionName = myNameField.getText();
-                if (validateName(functionName)) {
-                    getConfig().setName(functionName);
+            if (config.getAllowsVisibilityChange()) {
+                String visibilityText = getVisibility();
+                if (visibilityText == null || visibilityText.isBlank()) {
+                    config.setVisibility(null);
                 }
                 else {
-                    return RustLocalize.dialogMessageFunctionNameMustBeValidRustIdentifier();
+                    RsVis visibility = getFactory().tryCreateVis(visibilityText);
+                    if (visibility == null) {
+                        return RustLocalize.dialogMessageFunctionVisibilityMustBeValidVisibilitySpecifier();
+                    }
+                    config.setVisibility(visibility);
                 }
             }
 
-            if (myReturnTypeField != null) {
-                String returnTypeText = myReturnTypeField.getText();
-                RsTypeReference returnType;
-                if (returnTypeText.isBlank()) {
-                    returnType = factory.createType("()");
+            config.setAsync(myAsync);
+            config.setUnsafe(myUnsafe);
+
+            List<Parameter> parameters = config.getParameters();
+            parameters.clear();
+            for (ModelItem item : getItems()) {
+                Parameter parameter = item.parameter.getParameter();
+                if (item.typeCodeFragment instanceof RsTypeReferenceCodeFragment fragment) {
+                    parameter.setType(ParameterProperty.fromText(fragment.getTypeReference(), fragment.getText()));
                 }
-                else {
-                    returnType = myReturnTypeCodeFragment instanceof RsTypeReferenceCodeFragment refFragment
-                        ? refFragment.getTypeReference()
-                        : null;
+                if (item.defaultValueCodeFragment instanceof RsExpressionCodeFragment fragment) {
+                    parameter.setDefaultValue(ParameterProperty.fromText(fragment.getExpr(), fragment.getText()));
                 }
-                if (returnType != null) {
-                    getConfig().setReturnTypeDisplay(returnType);
-                }
-                else {
-                    return RustLocalize.dialogMessageFunctionReturnTypeMustBeValidRustType();
-                }
+                parameters.add(parameter);
             }
 
-            VisibilityComboBox visField = myVisibilityComboBox;
-            if (visField != null) {
-                if (visField.hasValidVisibility()) {
-                    getConfig().setVisibility(visField.getVisibility());
-                }
-                else {
-                    return RustLocalize.dialogMessageFunctionVisibilityMustBeValidVisibilitySpecifier();
-                }
-            }
-
-            java.util.List<Parameter> params = getConfig().getParameters();
-            for (int index = 0; index < params.size(); index++) {
-                Parameter parameter = params.get(index);
+            for (int index = 0; index < parameters.size(); index++) {
+                Parameter parameter = parameters.get(index);
                 if (!parameter.hasValidPattern()) {
                     return RustLocalize.dialogMessageParameterHasInvalidPattern(index);
                 }
@@ -524,22 +428,54 @@ public final class RsChangeSignatureDialog {
             return LocalizeValue.empty();
         }
 
-        @Nonnull
         @Override
+        @RequiredReadAction
         protected String calculateSignature() {
-            return getConfig().signature();
+            List<String> parameters = new ArrayList<>();
+            for (ModelItem item : getItems()) {
+                parameters.add(item.parameter.getName() + ": " + item.typeCodeFragment.getText().trim());
+            }
+
+            PsiCodeFragment returnTypeFragment = myReturnTypeCodeFragment;
+            String returnType = returnTypeFragment == null ? "" : returnTypeFragment.getText().trim();
+            if (returnType.equals("()")) {
+                returnType = "";
+            }
+
+            String visibility = getVisibility();
+            return getConfig().signature(
+                visibility == null ? "" : visibility.trim(),
+                myAsync,
+                myUnsafe,
+                getMethodName(),
+                parameters,
+                returnType
+            );
         }
 
-        @Nonnull
         @Override
-        protected ComboBoxVisibilityPanel<String> createVisibilityControl() {
-            return new ComboBoxVisibilityPanel<>(new String[0]) {
-            };
+        @RequiredUIAccess
+        protected VisibilityPanelBase<String> createVisibilityControl() {
+            String[] hints = createVisibilityHints(myMethod.getVisibility());
+            LocalizeValue[] names = new LocalizeValue[hints.length];
+            for (int i = 0; i < hints.length; i++) {
+                names[i] = hints[i].isEmpty() ? LocalizeValue.localizeTODO("private") : LocalizeValue.of(hints[i]);
+            }
+            return new ComboBoxVisibilityPanel<>(RustLocalize.visibility(), hints, names);
+        }
+
+        private static String[] createVisibilityHints(String initialVisibility) {
+            Set<String> hints = new LinkedHashSet<>();
+            hints.add(initialVisibility);
+            hints.add("");
+            hints.add("pub");
+            hints.add("pub(crate)");
+            hints.add("pub(super)");
+            return hints.toArray(new String[0]);
         }
     }
 
-    @Nonnull
-    private static PsiCodeFragment createTypeCodeFragment(@Nonnull RsMod importContext, @Nullable RsTypeReference type) {
+    private static PsiCodeFragment createTypeCodeFragment(RsMod importContext, @Nullable RsTypeReference type) {
         return createCodeFragment(
             importContext,
             importTarget -> new RsTypeReferenceCodeFragment(
@@ -551,31 +487,20 @@ public final class RsChangeSignatureDialog {
         );
     }
 
-    @Nonnull
-    private static PsiCodeFragment createExprCodeFragment(@Nonnull RsMod importContext) {
-        return createCodeFragment(importContext, importTarget -> {
-            RsExpressionCodeFragment fragment = new RsExpressionCodeFragment(
-                importContext.getProject(),
-                "",
-                importTarget,
-                importTarget
-            );
-            // FORCE_OUT_OF_SCOPE_COMPLETION is not available in Consulo CompletionUtilCore
-            return fragment;
-        });
+    private static PsiCodeFragment createExprCodeFragment(RsMod importContext) {
+        return createCodeFragment(
+            importContext,
+            importTarget -> new RsExpressionCodeFragment(importContext.getProject(), "", importTarget, importTarget)
+        );
     }
 
-    @Nonnull
-    private static PsiCodeFragment createCodeFragment(
-        @Nonnull RsMod importContext,
-        @Nonnull Function<RsItemsOwner, RsCodeFragment> factory
-    ) {
+    private static PsiCodeFragment createCodeFragment(RsMod importContext, Function<RsItemsOwner, RsCodeFragment> factory) {
         RsCodeFragment fragment = factory.apply(importContext);
         consulo.document.Document document = fragment.getViewProvider().getDocument();
         if (document != null) {
             document.addDocumentListener(new DocumentListener() {
                 @Override
-                public void documentChanged(@Nonnull DocumentEvent event) {
+                public void documentChanged(DocumentEvent event) {
                     PsiDocumentManager.getInstance(importContext.getProject()).commitDocument(document);
                 }
             });
@@ -583,51 +508,7 @@ public final class RsChangeSignatureDialog {
         return fragment;
     }
 
-    private static boolean validateName(@Nonnull String name) {
+    private static boolean validateName(String name) {
         return !name.isBlank() && RsNamesValidator.isValidRustVariableIdentifier(name);
-    }
-
-    private static class VisibilityComboBox {
-        @Nonnull
-        private final ComboBox<String> myCombobox;
-        @Nonnull
-        private final RsPsiFactory myFactory;
-
-        @RequiredReadAction
-        VisibilityComboBox(@Nonnull Project project, @Nullable RsVis initialVis, @Nonnull Runnable onChange) {
-            myCombobox = new ComboBox<>(createVisibilityHints(initialVis), 80);
-            myFactory = new RsPsiFactory(project);
-            myCombobox.setEditable(true);
-            myCombobox.setSelectedItem(initialVis != null ? initialVis.getText() : "");
-            myCombobox.addActionListener(e -> onChange.run());
-        }
-
-        @Nonnull
-        public JComponent getComponent() {
-            return myCombobox;
-        }
-
-        public boolean hasValidVisibility() {
-            String selected = (String) myCombobox.getSelectedItem();
-            return selected != null && (selected.isBlank() || getVisibility() != null);
-        }
-
-        @Nullable
-        public RsVis getVisibility() {
-            String selected = (String) myCombobox.getSelectedItem();
-            return selected != null ? myFactory.tryCreateVis(selected) : null;
-        }
-
-        @Nonnull
-        @RequiredReadAction
-        private static String[] createVisibilityHints(@Nullable RsVis initialVis) {
-            Set<String> hints = new LinkedHashSet<>();
-            hints.add(initialVis != null ? initialVis.getText() : "");
-            hints.add("");
-            hints.add("pub");
-            hints.add("pub(crate)");
-            hints.add("pub(super)");
-            return hints.toArray(new String[0]);
-        }
     }
 }

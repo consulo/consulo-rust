@@ -151,34 +151,44 @@ public class RsChangeFunctionSignatureConfig extends RsFunctionSignatureConfig {
     }
 
     @Nonnull
-    private String getParametersText() {
+    public String signature() {
+        List<String> parameters = new ArrayList<>();
+        for (Parameter param : myParameters) {
+            parameters.add(param.getPat().getText() + ": " + param.getTypeReference().getText());
+        }
+        String returnType = getReturnType() instanceof TyUnit ? "" : getReturnTypeReference().getText();
+        return signature(myVisibility != null ? myVisibility.getText() : "", myIsAsync, myIsUnsafe, myName, parameters, returnType);
+    }
+
+    public String signature(
+        String visibility,
+        boolean isAsync,
+        boolean isUnsafe,
+        String name,
+        List<String> parameters,
+        String returnType
+    ) {
         List<String> parts = new ArrayList<>();
         RsSelfParameter selfParam = getFunction().getSelfParameter();
         if (selfParam != null) {
             parts.add(selfParam.getText());
         }
-        for (Parameter param : myParameters) {
-            parts.add(param.getPat().getText() + ": " + param.getTypeReference().getText());
-        }
-        return String.join(", ", parts);
-    }
+        parts.addAll(parameters);
 
-    @Nonnull
-    public String signature() {
         StringBuilder sb = new StringBuilder();
-        if (myVisibility != null) {
-            sb.append(myVisibility.getText()).append(" ");
+        if (!visibility.isEmpty()) {
+            sb.append(visibility).append(" ");
         }
-        if (myIsAsync) {
+        if (isAsync) {
             sb.append("async ");
         }
-        if (myIsUnsafe) {
+        if (isUnsafe) {
             sb.append("unsafe ");
         }
-        sb.append("fn ").append(myName).append(getTypeParametersText())
-            .append("(").append(getParametersText()).append(")");
-        if (!(getReturnType() instanceof TyUnit)) {
-            sb.append(" -> ").append(getReturnTypeReference().getText());
+        sb.append("fn ").append(name).append(getTypeParametersText())
+            .append("(").append(String.join(", ", parts)).append(")");
+        if (!returnType.isEmpty()) {
+            sb.append(" -> ").append(returnType);
         }
         sb.append(getWhereClausesText());
         return sb.toString();
