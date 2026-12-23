@@ -39,6 +39,7 @@ import consulo.language.editor.refactoring.move.MoveCallback;
 import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesHandler;
 import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesUtil;
 import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
+import consulo.logging.Logger;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.lang.RsLanguage;
@@ -52,6 +53,7 @@ import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 
 @ExtensionImpl(id = "rust.moveFilesOrDirectories", order = "before moveJavaFileOrDir, before moveFileOrDir")
 public class RsMoveFilesOrDirectoriesHandler extends MoveFilesOrDirectoriesHandler {
+    private static final Logger LOG = Logger.getInstance(RsMoveFilesOrDirectoriesHandler.class);
 
     public boolean supportsLanguage(@Nonnull Language language) {
         return language.is(RsLanguage.INSTANCE);
@@ -129,11 +131,18 @@ public class RsMoveFilesOrDirectoriesHandler extends MoveFilesOrDirectoriesHandl
         PsiElement[] adjustedElements = adjustForMove(project, elements, adjustedTargetContainer);
         if (adjustedElements == null) return;
 
-        PsiDirectory targetDirectory = MoveFilesOrDirectoriesUtil.resolveToDirectory(project, adjustedTargetContainer);
-        if (adjustedTargetContainer != null && targetDirectory == null) return;
-        PsiDirectory initialTargetDirectory = MoveFilesOrDirectoriesUtil.getInitialTargetDirectory(targetDirectory, elements);
+        MoveFilesOrDirectoriesUtil.resolveToDirectoryAsync(project, adjustedTargetContainer).whenComplete((targetDirectory, error) -> {
+            if (error != null) {
+                LOG.error(error);
+                return;
+            }
+            if (adjustedTargetContainer != null && targetDirectory == null) {
+                return;
+            }
+            PsiDirectory initialTargetDirectory = MoveFilesOrDirectoriesUtil.getInitialTargetDirectory(targetDirectory, elements);
 
-        new RsMoveFilesOrDirectoriesDialog(project, adjustedElements, initialTargetDirectory, moveCallback).showAsync();
+            new RsMoveFilesOrDirectoriesDialog(project, adjustedElements, initialTargetDirectory, moveCallback).showAsync();
+        });
     }
 
     @Override
