@@ -5,12 +5,8 @@
 
 package org.rust.ide.refactoring.extractTrait;
 
-import consulo.undoRedo.CommandProcessor;
-import consulo.logging.Logger;
 import consulo.project.Project;
-import consulo.language.editor.refactoring.RefactoringBundle;
 import consulo.language.editor.refactoring.ui.RefactoringDialog;
-import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.ui.ex.awt.JBTextField;
 import consulo.ui.ex.awt.JBUI;
 import jakarta.annotation.Nonnull;
@@ -30,7 +26,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 class RsExtractTraitDialog extends RefactoringDialog {
-    private static final Logger LOG = Logger.getInstance(RsExtractTraitDialog.class);
 
     @Nonnull
     private final RsTraitOrImpl myTraitOrImpl;
@@ -108,23 +103,11 @@ class RsExtractTraitDialog extends RefactoringDialog {
         return RsNamesValidator.isValidRustVariableIdentifier(myTraitNameField.getText()) && hasChecked;
     }
 
+    /**
+     * The processor runs its own command and reports its own failures, after this returns.
+     */
     @Override
     protected void doAction() {
-        try {
-            CommandProcessor.getInstance().executeCommand(
-                myProject,
-                this::doActionUndoCommand,
-                getTitle(),
-                null
-            );
-        } catch (Exception e) {
-            LOG.error(e);
-            String title = RefactoringBundle.message("error.title");
-            CommonRefactoringUtil.showErrorMessage(title, e.getMessage(), null, myProject);
-        }
-    }
-
-    private void doActionUndoCommand() {
         List<RsItemElement> selectedMembers = myMemberInfos.stream()
             .filter(RsMemberInfo::isChecked)
             .map(RsMemberInfo::getMember)

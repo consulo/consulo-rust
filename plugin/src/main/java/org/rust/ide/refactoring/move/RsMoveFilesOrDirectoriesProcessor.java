@@ -5,7 +5,11 @@
 
 package org.rust.ide.refactoring.move;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
+import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.project.Project;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.lang.ref.SimpleReference;
 import consulo.language.psi.PsiDirectory;
 import consulo.language.psi.PsiElement;
@@ -25,6 +29,7 @@ import org.rust.lang.core.psi.ext.RsElement;
 import org.rust.lang.core.psi.ext.impl.RsModUtil;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import consulo.localize.LocalizeValue;
 import org.rust.lang.core.psi.impl.*;
@@ -44,6 +49,11 @@ public class RsMoveFilesOrDirectoriesProcessor extends MoveFilesOrDirectoriesPro
     private final RsMoveCommonProcessor commonProcessor;
     @Nullable
     private final MoveCallback moveCallback;
+    /**
+     * Why the files cannot be moved, found with the conflicts; empty when they can.
+     */
+    @Nonnull
+    private LocalizeValue myModDeclarationError = LocalizeValue.empty();
 
     public RsMoveFilesOrDirectoriesProcessor(
         @Nonnull Project project,
@@ -86,14 +96,39 @@ public class RsMoveFilesOrDirectoriesProcessor extends MoveFilesOrDirectoriesPro
     }
 
     @Override
-    protected boolean preprocessUsages(@Nonnull SimpleReference<UsageInfo[]> refUsages) {
+    @RequiredReadAction
+    protected void collectConflicts(
+        @Nonnull SimpleReference<UsageInfo[]> refUsages,
+        @Nonnull MultiMap<PsiElement, LocalizeValue> conflicts
+    ) {
         UsageInfo[] usages = refUsages.get();
-        MultiMap<PsiElement, consulo.localize.LocalizeValue> conflicts = new MultiMap<>();
-        checkSingleModDeclaration(usages);
-        return commonProcessor.preprocessUsages(usages, conflicts) && showConflicts(conflicts, usages);
+        myModDeclarationError = checkSingleModDeclaration(usages);
+        if (myModDeclarationError.isNotEmpty()) {
+            return;
+        }
+        commonProcessor.collectConflicts(usages, conflicts);
     }
 
-    private void checkSingleModDeclaration(@Nonnull UsageInfo[] usages) {
+    @Override
+    @RequiredUIAccess
+    protected CompletableFuture<Boolean> preprocessUsagesAsync(
+        @Nonnull SimpleReference<UsageInfo[]> refUsages,
+        @Nonnull MultiMap<PsiElement, LocalizeValue> conflicts
+    ) {
+        LocalizeValue error = myModDeclarationError;
+        if (error.isNotEmpty()) {
+            CommonRefactoringUtil.showErrorMessage(RefactoringLocalize.errorTitle(), error, "refactoring.moveFile", project);
+            return CompletableFuture.completedFuture(Boolean.FALSE);
+        }
+        return super.preprocessUsagesAsync(refUsages, conflicts);
+    }
+
+    /**
+     * @return why the files cannot be moved, empty when they can
+     */
+    @Nonnull
+    @RequiredReadAction
+    private LocalizeValue checkSingleModDeclaration(@Nonnull UsageInfo[] usages) {
         Map<RsFile, List<RsModDeclUsageInfo>> modDeclarationsByFile = Arrays.stream(usages)
             .filter(u -> u instanceof RsModDeclUsageInfo)
             .map(u -> (RsModDeclUsageInfo) u)
@@ -102,12 +137,13 @@ public class RsMoveFilesOrDirectoriesProcessor extends MoveFilesOrDirectoriesPro
         for (RsFile file : filesToMove) {
             List<RsModDeclUsageInfo> modDeclarations = modDeclarationsByFile.get(file);
             if (modDeclarations == null) {
-                throw new IllegalStateException("Can't move " + file.getName() + ".\nIt is not included in module tree");
+                return LocalizeValue.localizeTODO("Can't move " + file.getName() + ".\nIt is not included in module tree");
             }
             if (modDeclarations.size() > 1) {
-                throw new IllegalStateException("Can't move " + file.getName() + ".\nIt is declared in more than one parent modules");
+                return LocalizeValue.localizeTODO("Can't move " + file.getName() + ".\nIt is declared in more than one parent modules");
             }
         }
+        return LocalizeValue.empty();
     }
 
     @Override
@@ -122,7 +158,7 @@ public class RsMoveFilesOrDirectoriesProcessor extends MoveFilesOrDirectoriesPro
             return new java.util.ArrayList<>(elementsToMove);
         });
         if (moveCallback != null) {
-            moveCallback.refactoringCompleted();
+            runAfterRefactoring(moveCallback::refactoringCompleted);
         }
     }
 

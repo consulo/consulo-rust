@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.move;
 
+import consulo.annotation.access.RequiredReadAction;
 import consulo.project.Project;
 
 import consulo.util.lang.ref.SimpleReference;
@@ -107,11 +108,13 @@ public class RsMoveTopLevelItemsProcessor extends BaseRefactoringProcessor {
     }
 
     @Override
-    protected boolean preprocessUsages(@Nonnull SimpleReference<UsageInfo[]> refUsages) {
-        UsageInfo[] usages = refUsages.get();
-        MultiMap<PsiElement, consulo.localize.LocalizeValue> conflicts = new MultiMap<>();
+    @RequiredReadAction
+    protected void collectConflicts(
+        @Nonnull SimpleReference<UsageInfo[]> refUsages,
+        @Nonnull MultiMap<PsiElement, LocalizeValue> conflicts
+    ) {
         checkNoItemsWithSameName(conflicts);
-        return commonProcessor.preprocessUsages(usages, conflicts) && showConflicts(conflicts, usages);
+        commonProcessor.collectConflicts(refUsages.get(), conflicts);
     }
 
     @Override

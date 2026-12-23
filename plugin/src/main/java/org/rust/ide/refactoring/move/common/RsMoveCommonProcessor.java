@@ -5,10 +5,8 @@
 package org.rust.ide.refactoring.move.common;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.ReadAction;
+import consulo.application.progress.ProgressIndicator;
 import consulo.application.progress.ProgressManager;
-import consulo.component.ProcessCanceledException;
-import consulo.language.editor.refactoring.RefactoringBundle;
 import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.impl.psi.DummyHolder;
 import consulo.language.psi.PsiElement;
@@ -169,35 +167,29 @@ public class RsMoveCommonProcessor {
         return null;
     }
 
-    public boolean preprocessUsages(
+    /**
+     * Collects the conflicts of the move, in the background read action of the refactoring and under its progress. Also
+     * remembers the references which {@link #performRefactoring} retargets: a rerun collects them again.
+     */
+    @RequiredReadAction
+    public void collectConflicts(
         @Nonnull UsageInfo[] usages,
-        @Nonnull MultiMap<PsiElement, consulo.localize.LocalizeValue> conflicts
+        @Nonnull MultiMap<PsiElement, LocalizeValue> conflicts
     ) {
-        LocalizeValue title = LocalizeValue.localizeTODO(RefactoringBundle.message("refactoring.preprocess.usages.progress"));
-        try {
-            org.rust.openapiext.OpenApiUtil.computeWithCancelableProgress(project, title, () -> {
-                ReadAction.run(() -> {
-                    outsideReferences = collectOutsideReferences();
-                    List<RsMoveReferenceInfo> insideReferences = preprocessInsideReferences(usages);
-                    traitMethodsProcessor.preprocessOutsideReferences(conflicts, elementsToMove);
-                    traitMethodsProcessor.preprocessInsideReferences(conflicts, elementsToMove);
+        outsideReferences = collectOutsideReferences();
+        List<RsMoveReferenceInfo> insideReferences = preprocessInsideReferences(usages);
+        traitMethodsProcessor.preprocessOutsideReferences(conflicts, elementsToMove);
+        traitMethodsProcessor.preprocessInsideReferences(conflicts, elementsToMove);
 
-                    if (!org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
-                        ProgressManager.getInstance().getProgressIndicator()
-                            .setText(RefactoringLocalize.detectingPossibleConflicts());
-                    }
-
-                    conflictsDetector = new RsMoveConflictsDetector(conflicts, elementsToMove, sourceMod, targetMod);
-                    conflictsDetector.detectOutsideReferencesVisibilityProblems(outsideReferences);
-                    conflictsDetector.detectInsideReferencesVisibilityProblems(insideReferences);
-                    conflictsDetector.checkImpls();
-                });
-                return null;
-            });
-            return true;
-        } catch (ProcessCanceledException e) {
-            return false;
+        ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
+        if (indicator != null && !org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
+            indicator.setText(RefactoringLocalize.detectingPossibleConflicts());
         }
+
+        conflictsDetector = new RsMoveConflictsDetector(conflicts, elementsToMove, sourceMod, targetMod);
+        conflictsDetector.detectOutsideReferencesVisibilityProblems(outsideReferences);
+        conflictsDetector.detectInsideReferencesVisibilityProblems(insideReferences);
+        conflictsDetector.checkImpls();
     }
 
     @Nonnull

@@ -9,9 +9,12 @@ import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.SmartPointerManager;
+import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.search.ReferencesSearch;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.usage.BaseUsageViewDescriptor;
 import consulo.usage.UsageInfo;
 import consulo.usage.UsageViewDescriptor;
@@ -149,7 +152,27 @@ public class RsExtractEnumVariantProcessor extends BaseRefactoringProcessor {
             .filter(o -> o.getReference() == null || o.getReference().resolve() != inserted)
             .collect(Collectors.toList());
 
-        offerStructRename(project, myEditor, inserted, additionalElementsToRename);
+        // the struct is formatted before the caret is put on its name after the refactoring
+        PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(myEditor.getDocument());
+        SmartPointerManager pointerManager = SmartPointerManager.getInstance(project);
+        SmartPsiElementPointer<RsStructItem> insertedPointer = pointerManager.createSmartPsiElementPointer(inserted);
+        List<SmartPsiElementPointer<PsiElement>> additionalPointers = additionalElementsToRename.stream()
+            .map(pointerManager::createSmartPsiElementPointer)
+            .collect(Collectors.toList());
+        runAfterRefactoring(() -> {
+            RsStructItem insertedStruct = insertedPointer.getElement();
+            if (insertedStruct == null || myEditor.isDisposed()) {
+                return;
+            }
+            List<PsiElement> additional = new ArrayList<>();
+            for (SmartPsiElementPointer<PsiElement> pointer : additionalPointers) {
+                PsiElement element = pointer.getElement();
+                if (element != null) {
+                    additional.add(element);
+                }
+            }
+            offerStructRename(project, myEditor, insertedStruct, additional);
+        });
     }
 
     private PsiElement replaceUsage(
@@ -259,6 +282,7 @@ public class RsExtractEnumVariantProcessor extends BaseRefactoringProcessor {
         return "refactoring.extractEnumVariant";
     }
 
+    @RequiredUIAccess
     private static void offerStructRename(
         @Nonnull Project project,
         @Nonnull Editor editor,
@@ -270,7 +294,6 @@ public class RsExtractEnumVariantProcessor extends BaseRefactoringProcessor {
         consulo.document.util.TextRange range = identifier.getTextRange();
         if (range == null) return;
         editor.getCaretModel().moveToOffset(range.getStartOffset());
-        PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(editor.getDocument());
         new RsInPlaceVariableIntroducer(inserted, editor, project,
             RsBundle.message("command.name.choose.struct.name"), additionalElementsToRename)
             .performInplaceRefactoring(null);

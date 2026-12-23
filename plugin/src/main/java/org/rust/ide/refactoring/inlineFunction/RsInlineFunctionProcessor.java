@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.inlineFunction;
 
+import consulo.annotation.access.RequiredReadAction;
 import consulo.project.Project;
 import consulo.util.lang.ref.Ref;
 import consulo.language.psi.PsiElement;
@@ -122,15 +123,17 @@ public class RsInlineFunctionProcessor extends BaseRefactoringProcessor {
     }
 
     @Override
-    protected boolean preprocessUsages(@Nonnull consulo.util.lang.ref.SimpleReference<UsageInfo[]> refUsages) {
-        MultiMap<PsiElement, consulo.localize.LocalizeValue> conflicts = new MultiMap<>();
+    @RequiredReadAction
+    protected void collectConflicts(
+        @Nonnull SimpleReference<UsageInfo[]> refUsages,
+        @Nonnull MultiMap<PsiElement, LocalizeValue> conflicts
+    ) {
         UsageInfo[] usages = refUsages.get();
         for (UsageInfo usage : usages) {
             if (myRemoveDefinition && usage instanceof ReferenceUsage) {
-                conflicts.putValue(usage.getElement(), consulo.localize.LocalizeValue.of("Cannot inline function reference"));
+                conflicts.putValue(usage.getElement(), LocalizeValue.of("Cannot inline function reference"));
             }
         }
-        return showConflicts(conflicts, usages);
     }
 
     @Override

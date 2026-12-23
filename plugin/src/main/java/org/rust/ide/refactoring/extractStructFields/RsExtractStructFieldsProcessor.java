@@ -9,6 +9,8 @@ import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.SmartPointerManager;
+import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.search.ReferencesSearch;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
@@ -129,9 +131,17 @@ public class RsExtractStructFieldsProcessor extends BaseRefactoringProcessor {
 
         PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(myEditor.getDocument());
 
-        myEditor.getCaretModel().moveToOffset(newField.getIdentifier().getTextOffset());
-        new RsInPlaceVariableIntroducer(newField, myEditor, project, RsBundle.message("command.name.choose.field.name"))
-            .performInplaceRefactoring(null);
+        SmartPsiElementPointer<RsNamedFieldDecl> newFieldPointer =
+            SmartPointerManager.getInstance(project).createSmartPsiElementPointer(newField);
+        runAfterRefactoring(() -> {
+            RsNamedFieldDecl field = newFieldPointer.getElement();
+            if (field == null || myEditor.isDisposed()) {
+                return;
+            }
+            myEditor.getCaretModel().moveToOffset(field.getIdentifier().getTextOffset());
+            new RsInPlaceVariableIntroducer(field, myEditor, project, RsBundle.message("command.name.choose.field.name"))
+                .performInplaceRefactoring(null);
+        });
     }
 
     @Nonnull
