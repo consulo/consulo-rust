@@ -50,10 +50,7 @@ public class RsInlineValueHandler extends InlineActionHandler {
 
         if (!org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
             RsInlineValueDialog dialog = new RsInlineValueDialog(context);
-            dialog.show();
-            if (!dialog.isOK()) {
-                // status bar "setInfo" API not available in Consulo
-            }
+            dialog.showAsync();
         } else {
             RsInlineValueProcessor processor = getProcessor(project, context);
             processor.setPreviewUsages(false);

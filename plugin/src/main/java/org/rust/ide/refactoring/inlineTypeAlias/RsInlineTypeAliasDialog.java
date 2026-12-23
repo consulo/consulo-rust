@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.inlineTypeAlias;
 
+import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -22,32 +23,31 @@ public class RsInlineTypeAliasDialog extends RsInlineDialog {
         super(typeAlias, reference, typeAlias.getProject());
         myTypeAlias = typeAlias;
         myReference = reference;
-        init();
     }
 
     @Nonnull
     @Override
-    protected String getBorderTitle() {
-        return RsBundle.message("border.title.inline.type.alias");
+    protected LocalizeValue getBorderTitle() {
+        return LocalizeValue.of(RsBundle.message("border.title.inline.type.alias"));
     }
 
     @Nonnull
     @Override
-    protected String getNameLabelText() {
+    protected LocalizeValue getNameLabelText() {
         String name = myTypeAlias.getName() != null ? myTypeAlias.getName() : "";
-        return RsBundle.message("label.type.alias", name);
+        return LocalizeValue.of(RsBundle.message("label.type.alias", name));
     }
 
     @Nonnull
     @Override
-    protected String getInlineAllText() {
-        return RsBundle.message("radio.inline.all.remove.type.alias");
+    protected LocalizeValue getInlineAllText() {
+        return LocalizeValue.of(RsBundle.message("radio.inline.all.remove.type.alias"));
     }
 
     @Nonnull
     @Override
-    protected String getInlineThisText() {
-        return RsBundle.message("radio.inline.this.only.keep.type.alias");
+    protected LocalizeValue getInlineThisText() {
+        return LocalizeValue.of(RsBundle.message("radio.inline.this.only.keep.type.alias"));
     }
 
     @Override

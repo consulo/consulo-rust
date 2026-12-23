@@ -5,13 +5,13 @@
 
 package org.rust.ide.refactoring;
 
+import consulo.localize.LocalizeValue;
 import consulo.project.Project;
-import consulo.language.editor.refactoring.inline.awt.InlineOptionsDialog;
+import consulo.language.editor.refactoring.inline.InlineOptionsDialog;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.lang.core.psi.ext.RsNameIdentifierOwner;
 import org.rust.lang.core.resolve.ref.RsReference;
-import org.rust.openapiext.OpenApiUtil;
 
 public abstract class RsInlineDialog extends InlineOptionsDialog {
     @Nullable
@@ -22,8 +22,16 @@ public abstract class RsInlineDialog extends InlineOptionsDialog {
         @Nullable RsReference refElement,
         @Nonnull Project project
     ) {
-        super(project, true, element);
+        super(project, element, LocalizeValue.empty());
         myRefElement = refElement;
+        myInvokedOnReference = refElement != null;
+        setPreviewResults(true);
+    }
+
+    @Nonnull
+    @Override
+    public LocalizeValue getTitle() {
+        return getBorderTitle();
     }
 
     @Nonnull
@@ -40,16 +48,5 @@ public abstract class RsInlineDialog extends InlineOptionsDialog {
     @Override
     public boolean isInlineThis() {
         return false;
-    }
-
-    @Override
-    protected final void init() {
-        if (org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
-            throw new IllegalStateException("Check failed.");
-        }
-        setTitle(getBorderTitle());
-        myInvokedOnReference = myRefElement != null;
-        setPreviewResults(true);
-        super.init();
     }
 }

@@ -133,7 +133,7 @@ public class RsMoveFilesOrDirectoriesHandler extends MoveFilesOrDirectoriesHandl
         if (adjustedTargetContainer != null && targetDirectory == null) return;
         PsiDirectory initialTargetDirectory = MoveFilesOrDirectoriesUtil.getInitialTargetDirectory(targetDirectory, elements);
 
-        new RsMoveFilesOrDirectoriesDialog(project, adjustedElements, initialTargetDirectory, moveCallback).show();
+        new RsMoveFilesOrDirectoriesDialog(project, adjustedElements, initialTargetDirectory, moveCallback).showAsync();
     }
 
     @Override

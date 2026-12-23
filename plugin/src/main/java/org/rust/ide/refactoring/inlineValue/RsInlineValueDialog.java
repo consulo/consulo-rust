@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.inlineValue;
 
+import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.language.editor.refactoring.RefactoringBundle;
 import jakarta.annotation.Nonnull;
@@ -25,7 +26,6 @@ public class RsInlineValueDialog extends RsInlineDialog {
         super(context.getElement(), context.getReference(), project);
         myContext = context;
         myOccurrencesNumber = initOccurrencesNumber(context.getElement());
-        init();
     }
 
     @Override
@@ -33,8 +33,11 @@ public class RsInlineValueDialog extends RsInlineDialog {
         InlineValueMode mode;
         if (isInlineThisOnly()) {
             mode = InlineValueMode.INLINE_THIS_ONLY;
-        } else {
-            // isKeepTheDeclaration() isn't exposed on Consulo's InlineOptionsDialog
+        }
+        else if (isKeepTheDeclaration()) {
+            mode = InlineValueMode.INLINE_ALL_AND_KEEP_ORIGINAL;
+        }
+        else {
             mode = InlineValueMode.INLINE_ALL_AND_REMOVE_ORIGINAL;
         }
         RsInlineValueProcessor processor = new RsInlineValueProcessor(myProject, myContext, mode);
@@ -43,38 +46,44 @@ public class RsInlineValueDialog extends RsInlineDialog {
 
     @Nonnull
     @Override
-    protected String getBorderTitle() {
-        return RefactoringBundle.message("inline.field.border.title");
+    protected LocalizeValue getBorderTitle() {
+        return LocalizeValue.of(RefactoringBundle.message("inline.field.border.title"));
     }
 
     @Nonnull
     @Override
-    protected String getNameLabelText() {
+    protected LocalizeValue getNameLabelText() {
         String type = myContext.getType();
         String capitalizedType = type.substring(0, 1).toUpperCase() + type.substring(1);
-        return RsBundle.message("label.", capitalizedType, myContext.getName(), getOccurrencesText(myOccurrencesNumber));
+        return LocalizeValue.of(RsBundle.message("label.", capitalizedType, myContext.getName(), getOccurrencesText(myOccurrencesNumber)));
     }
 
     @Nonnull
     @Override
-    protected String getInlineAllText() {
+    protected LocalizeValue getInlineAllText() {
         String text = myContext.getElement().isWritable()
             ? "all.references.and.remove.the.local"
             : "all.invocations.in.project";
-        return RefactoringBundle.message(text);
+        return LocalizeValue.of(RefactoringBundle.message(text));
     }
 
     @Nonnull
     @Override
-    protected String getInlineThisText() {
-        return RsBundle.message("radio.inline.this.only.keep", myContext.getType());
+    protected LocalizeValue getInlineThisText() {
+        return LocalizeValue.of(RsBundle.message("radio.inline.this.only.keep", myContext.getType()));
     }
-
-    // getKeepTheDeclarationText isn't exposed on Consulo InlineOptionsDialog
 
     @Nonnull
     @Override
-    protected String getHelpId() {
+    protected LocalizeValue getKeepTheDeclarationText() {
+        if (myContext.getElement().isWritable()) {
+            return LocalizeValue.of(RsBundle.message("radio.inline.all.references.keep", myContext.getType()));
+        }
+        return super.getKeepTheDeclarationText();
+    }
+
+    @Override
+    public @Nullable String getHelpId() {
         return "refactoring.inlineVariable";
     }
 }

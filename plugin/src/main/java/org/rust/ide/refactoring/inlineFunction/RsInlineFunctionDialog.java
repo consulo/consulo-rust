@@ -5,6 +5,7 @@
 
 package org.rust.ide.refactoring.inlineFunction;
 
+import consulo.localize.LocalizeValue;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 import consulo.project.Project;
 import consulo.language.psi.PsiReference;
@@ -49,7 +50,6 @@ public class RsInlineFunctionDialog extends RsInlineDialog {
         myAllowInlineThisOnly = allowInlineThisOnly;
         myOccurrencesNumber = 0;
         myCallableType = RsFunctionUtil.isMethod(function) ? "Method" : "Function";
-        init();
     }
 
     @Override
@@ -57,10 +57,12 @@ public class RsInlineFunctionDialog extends RsInlineDialog {
         return myAllowInlineThisOnly;
     }
 
+    @Override
     protected boolean allowInlineAll() {
         return true;
     }
 
+    @Override
     protected boolean ignoreOccurrence(@Nonnull PsiReference reference) {
         return RsElementUtil.ancestorStrict(reference.getElement(), RsUseItem.class) == null;
     }
@@ -68,7 +70,7 @@ public class RsInlineFunctionDialog extends RsInlineDialog {
     @Override
     protected void doAction() {
         boolean inlineThisOnly = myAllowInlineThisOnly || isInlineThisOnly();
-        boolean removeDefinition = myRbInlineAll.isSelected() && myFunction.isWritable();
+        boolean removeDefinition = !isInlineThisOnly() && !isKeepTheDeclaration() && myFunction.isWritable();
         RsInlineFunctionProcessor processor = new RsInlineFunctionProcessor(
             myProject, myFunction, myRefElement, inlineThisOnly, removeDefinition
         );
@@ -77,44 +79,44 @@ public class RsInlineFunctionDialog extends RsInlineDialog {
 
     @Nonnull
     @Override
-    protected String getBorderTitle() {
-        return RsBundle.message("border.title.inline", myCallableType);
+    protected LocalizeValue getBorderTitle() {
+        return LocalizeValue.of(RsBundle.message("border.title.inline", myCallableType));
     }
 
     @Nonnull
     @Override
-    protected String getNameLabelText() {
+    protected LocalizeValue getNameLabelText() {
         String name = myFunction.getName() != null ? myFunction.getName() : "";
-        return RsBundle.message("label.2", myCallableType, name, getOccurrencesText(myOccurrencesNumber));
+        return LocalizeValue.of(RsBundle.message("label.2", myCallableType, name, getOccurrencesText(myOccurrencesNumber)));
     }
 
     @Nonnull
     @Override
-    protected String getInlineAllText() {
+    protected LocalizeValue getInlineAllText() {
         String text = myFunction.isWritable()
             ? "all.invocations.and.remove.the.method"
             : "all.invocations.in.project";
-        return RefactoringBundle.message(text);
+        return LocalizeValue.of(RefactoringBundle.message(text));
     }
 
     @Nonnull
     @Override
-    protected String getInlineThisText() {
-        return RefactoringBundle.message("this.invocation.only.and.keep.the.method");
+    protected LocalizeValue getInlineThisText() {
+        return LocalizeValue.of(RefactoringBundle.message("this.invocation.only.and.keep.the.method"));
     }
 
-    @Nullable
-    protected String getKeepTheDeclarationText() {
+    @Nonnull
+    @Override
+    protected LocalizeValue getKeepTheDeclarationText() {
         boolean mightHaveMultipleOccurrences = myOccurrencesNumber < 0 || myOccurrencesNumber > 1;
         if (myFunction.isWritable() && (mightHaveMultipleOccurrences || !myInvokedOnReference)) {
-            return RsBundle.message("radio.inline.all.keep.method");
+            return LocalizeValue.of(RsBundle.message("radio.inline.all.keep.method"));
         }
-        return null;
+        return LocalizeValue.empty();
     }
 
-    @Nonnull
     @Override
-    protected String getHelpId() {
+    public @Nullable String getHelpId() {
         return "refactoring.inlineMethod";
     }
 }

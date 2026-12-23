@@ -7,9 +7,9 @@ package org.rust.ide.refactoring.move;
 
 import consulo.logging.Logger;
 import consulo.project.Project;
-import consulo.ui.ex.awt.DialogWrapper;
-import consulo.ui.ex.awt.Messages;
-import consulo.ui.ex.awt.MessageDialogBuilder;
+import consulo.localize.LocalizeValue;
+import consulo.ui.MessageBoxes;
+import consulo.ui.annotation.RequiredUIAccess;
 
 import consulo.language.psi.PsiDirectory;
 import consulo.language.psi.PsiElement;
@@ -35,13 +35,12 @@ import org.rust.openapiext.OpenApiUtil;
 import org.rust.openapiext.VirtualFileExtUtil;
 
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
 public class RsMoveFilesOrDirectoriesDialog extends MoveFilesOrDirectoriesDialog {
 
     private static final Logger LOG = Logger.getInstance(RsMoveFilesOrDirectoriesDialog.class);
 
-    @Nonnull
-    private final Project myProject;
     @Nonnull
     private final PsiElement[] filesOrDirectoriesToMove;
     @Nullable
@@ -53,16 +52,13 @@ public class RsMoveFilesOrDirectoriesDialog extends MoveFilesOrDirectoriesDialog
         @Nullable PsiDirectory initialTargetDirectory,
         @Nullable MoveCallback moveCallback
     ) {
-        super(project, null);
-        this.myProject = project;
+        super(project, LocalizeValue.of(RsBundle.message("dialog.title.move.rust")), filesOrDirectoriesToMove, initialTargetDirectory);
         this.filesOrDirectoriesToMove = filesOrDirectoriesToMove;
         this.moveCallback = moveCallback;
-        if (org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
-            throw new IllegalStateException("Should not be used in unit test mode");
-        }
-        setTitle(RsBundle.message("dialog.title.move.rust"));
     }
 
+    @Override
+    @RequiredUIAccess
     protected void performMove(@Nonnull PsiDirectory targetDirectory) {
         if (!CommonRefactoringUtil.checkReadOnlyStatus(myProject, targetDirectory)) return;
         if (!CommonRefactoringUtil.checkReadOnlyStatus(myProject, java.util.Arrays.asList(filesOrDirectoriesToMove), true)) return;
@@ -79,7 +75,7 @@ public class RsMoveFilesOrDirectoriesDialog extends MoveFilesOrDirectoriesDialog
                 MoveFilesOrDirectoriesUtil.checkMove(element, targetDirectory);
             }
 
-            Runnable doneCallback = () -> close(DialogWrapper.OK_EXIT_CODE);
+            Runnable doneCallback = this::closeOKAction;
             boolean searchForReferences = RefactoringSettings.getInstance().MOVE_SEARCH_FOR_REFERENCES_FOR_FILE;
 
             doPerformMove(
@@ -129,9 +125,11 @@ public class RsMoveFilesOrDirectoriesDialog extends MoveFilesOrDirectoriesDialog
         }
         RsMod targetMod = RsMoveDirectoryUtils.getOwningMod(targetDirectory, crateRoot);
         if (targetMod == null) {
-            if (askShouldMoveIfNoNewParentMod(project)) {
-                runDefaultProcessor(project, filesOrDirectoriesToMove, targetDirectory, moveCallback, doneCallback);
-            }
+            askShouldMoveIfNoNewParentMod(project).whenComplete((move, error) -> {
+                if (Boolean.TRUE.equals(move)) {
+                    runDefaultProcessor(project, filesOrDirectoriesToMove, targetDirectory, moveCallback, doneCallback);
+                }
+            });
             return;
         }
 
@@ -164,11 +162,11 @@ public class RsMoveFilesOrDirectoriesDialog extends MoveFilesOrDirectoriesDialog
         ).run();
     }
 
-    private static boolean askShouldMoveIfNoNewParentMod(@Nonnull Project project) {
-        int result = MessageDialogBuilder.okCancel(
-            RsBundle.message("dialog.title.move"),
-            RsBundle.message("dialog.message.file.will.not.be.included.in.module.tree.after.move.continue")
-        ).isOk() ? Messages.OK : Messages.CANCEL;
-        return result == Messages.OK;
+    @RequiredUIAccess
+    private static CompletableFuture<Boolean> askShouldMoveIfNoNewParentMod(@Nonnull Project project) {
+        return MessageBoxes.okCancel()
+            .title(LocalizeValue.of(RsBundle.message("dialog.title.move")))
+            .text(LocalizeValue.of(RsBundle.message("dialog.message.file.will.not.be.included.in.module.tree.after.move.continue")))
+            .showAsync(project);
     }
 }

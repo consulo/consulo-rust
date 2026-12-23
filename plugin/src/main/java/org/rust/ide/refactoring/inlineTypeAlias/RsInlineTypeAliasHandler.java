@@ -51,7 +51,7 @@ public class RsInlineTypeAliasHandler extends InlineActionHandler {
         RsReference reference = ref instanceof RsReference ? (RsReference) ref : null;
         if (!org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
             RsInlineTypeAliasDialog dialog = new RsInlineTypeAliasDialog(typeAlias, reference);
-            dialog.show();
+            dialog.showAsync();
         } else {
             RsInlineTypeAliasProcessor processor = new RsInlineTypeAliasProcessor(project, typeAlias, reference, false);
             processor.run();

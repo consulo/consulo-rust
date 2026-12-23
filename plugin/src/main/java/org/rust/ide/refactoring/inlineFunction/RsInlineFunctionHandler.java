@@ -67,10 +67,7 @@ public class RsInlineFunctionHandler extends InlineActionHandler {
 
         if (!org.rust.openapiext.OpenApiUtil.isUnitTestMode()) {
             RsInlineFunctionDialog dialog = new RsInlineFunctionDialog(function, (RsReference) reference, allowInlineThisOnly);
-            dialog.show();
-            if (!dialog.isOK()) {
-                // status bar "setInfo" API not available in Consulo
-            }
+            dialog.showAsync();
         } else {
             RsInlineFunctionProcessor processor = new RsInlineFunctionProcessor(
                 project, function, (RsReference) reference, false, true
