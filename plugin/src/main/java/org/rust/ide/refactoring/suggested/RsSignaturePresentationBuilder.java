@@ -5,16 +5,14 @@
 
 package org.rust.ide.refactoring.suggested;
 
-import com.intellij.refactoring.suggested.SignatureChangePresentationModel.TextFragment.Leaf;
-import com.intellij.refactoring.suggested.SignaturePresentationBuilder;
-import com.intellij.refactoring.suggested.SuggestedRefactoringSupport;
-import jakarta.annotation.Nonnull;
+import consulo.language.editor.refactoring.suggested.SignatureChangePresentationModel.TextFragment.Leaf;
+import consulo.language.editor.refactoring.suggested.SignaturePresentationBuilder;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringSupport;
 
 public class RsSignaturePresentationBuilder extends SignaturePresentationBuilder {
-
     public RsSignaturePresentationBuilder(
-        @Nonnull SuggestedRefactoringSupport.Signature signature,
-        @Nonnull SuggestedRefactoringSupport.Signature otherSignature,
+        SuggestedRefactoringSupport.Signature signature,
+        SuggestedRefactoringSupport.Signature otherSignature,
         boolean isOldSignature
     ) {
         super(signature, otherSignature, isOldSignature);
@@ -22,19 +20,24 @@ public class RsSignaturePresentationBuilder extends SignaturePresentationBuilder
 
     @Override
     public void buildPresentation() {
-        SuggestedRefactoringSupport.SignatureAdditionalData additionalData = getSignature().getAdditionalData();
-        if (!(additionalData instanceof RsSignatureAdditionalData)) return;
-        RsSignatureAdditionalData rsAdditionalData = (RsSignatureAdditionalData) additionalData;
+        if (!(signature.getAdditionalData() instanceof RsSignatureAdditionalData additionalData)) {
+            return;
+        }
 
-        String name = getSignature().getName();
-        getFragments().add(new Leaf(name, effect(getSignature().getName(), getOtherSignature().getName())));
+        String name = signature.getName();
+        fragments.add(new Leaf(name, effect(signature.getName(), otherSignature.getName())));
 
-        if (rsAdditionalData.isFunction()) {
+        if (additionalData.isFunction()) {
             buildParameterList((fragments, parameter, correspondingParameter) -> {
-                fragments.add(leaf(parameter.getName(), correspondingParameter != null ? correspondingParameter.getName() : parameter.getName()));
+                fragments.add(leaf(
+                    parameter.getName(),
+                    correspondingParameter != null ? correspondingParameter.getName() : parameter.getName()
+                ));
                 fragments.add(new Leaf(": "));
-                fragments.add(leaf(parameter.getType(), correspondingParameter != null ? correspondingParameter.getType() : parameter.getType()));
-                return null;
+                fragments.add(leaf(
+                    parameter.getType(),
+                    correspondingParameter != null ? correspondingParameter.getType() : parameter.getType()
+                ));
             });
         }
     }

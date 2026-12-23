@@ -4,68 +4,66 @@
  */
 
 package org.rust.ide.refactoring.suggested;
-import com.intellij.refactoring.suggested.SuggestedRefactoringExecution;
-import com.intellij.refactoring.suggested.SuggestedRefactoringStateChanges;
-import com.intellij.refactoring.suggested.SuggestedRefactoringUI;
-import com.intellij.refactoring.suggested.SuggestedRefactoringState;
-import com.intellij.refactoring.suggested.SuggestedRefactoringAvailability;
-import com.intellij.refactoring.suggested.SuggestedRefactoringSupport;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.component.ExtensionImpl;
 import consulo.document.util.TextRange;
+import consulo.language.Language;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringAvailability;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringExecution;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringStateChanges;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringSupport;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringUI;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
-
-import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsFunction;
 import org.rust.lang.core.psi.RsPatBinding;
 import org.rust.lang.core.psi.RsPatIdent;
 import org.rust.lang.core.psi.RsValueParameterList;
 import org.rust.lang.core.psi.ext.RsNameIdentifierOwner;
 
+@ExtensionImpl
 public class RsSuggestedRefactoringSupport implements SuggestedRefactoringSupport {
-
-    @Nonnull
     @Override
     public SuggestedRefactoringAvailability getAvailability() {
         return new RsSuggestedRefactoringAvailability(this);
     }
 
-    @Nonnull
     @Override
     public SuggestedRefactoringExecution getExecution() {
         return new RsSuggestedRefactoringExecution(this);
     }
 
-    @Nonnull
     @Override
     public SuggestedRefactoringStateChanges getStateChanges() {
         return new RsSuggestedRefactoringStateChanges(this);
     }
 
-    @Nonnull
     @Override
     public SuggestedRefactoringUI getUi() {
         return new RsSuggestedRefactoringUI();
     }
 
-    @Nullable
     @Override
-    public TextRange importsRange(@Nonnull PsiFile psiFile) {
+    @RequiredReadAction
+    public @Nullable TextRange importsRange(PsiFile psiFile) {
         return null;
     }
 
     @Override
-    public boolean isAnchor(@Nonnull PsiElement psiElement) {
+    @RequiredReadAction
+    public boolean isAnchor(PsiElement psiElement) {
+        // May return true for const pat binding since we can't distinguish them
+        // without name resolution, which is forbidden here.
+        // Refactoring for constants is suppressed by `RsSuggestedRefactoringAvailability`.
         if (psiElement instanceof RsPatBinding) {
             return psiElement.getParent() instanceof RsPatIdent
                 && PsiTreeUtil.getParentOfType(psiElement, RsValueParameterList.class) == null;
         }
-        if (psiElement instanceof RsNameIdentifierOwner) {
-            return true;
-        }
-        return false;
+        return psiElement instanceof RsNameIdentifierOwner;
     }
 
     @Override
@@ -78,29 +76,34 @@ public class RsSuggestedRefactoringSupport implements SuggestedRefactoringSuppor
         return Character.isUnicodeIdentifierPart(c);
     }
 
-    @Nullable
     @Override
-    public TextRange nameRange(@Nonnull PsiElement anchor) {
-        if (anchor instanceof RsNameIdentifierOwner) {
-            PsiElement nameIdentifier = ((RsNameIdentifierOwner) anchor).getNameIdentifier();
-            return nameIdentifier != null ? nameIdentifier.getTextRange() : null;
-        }
-        return null;
+    @RequiredReadAction
+    public @Nullable TextRange nameRange(PsiElement anchor) {
+        return nameIdentifierRange(anchor);
     }
 
-    @Nullable
     @Override
-    public TextRange signatureRange(@Nonnull PsiElement anchor) {
-        if (anchor instanceof RsFunction) {
-            RsFunction function = (RsFunction) anchor;
+    @RequiredReadAction
+    public @Nullable TextRange signatureRange(PsiElement anchor) {
+        if (anchor instanceof RsFunction function) {
             PsiElement start = function.getIdentifier();
-            PsiElement end = function.getValueParameterList() != null
-                ? function.getValueParameterList().getLastChild()
-                : function.getIdentifier();
+            RsValueParameterList valueParameterList = function.getValueParameterList();
+            PsiElement lastChild = valueParameterList != null ? valueParameterList.getLastChild() : null;
+            PsiElement end = lastChild != null ? lastChild : function.getIdentifier();
             return new TextRange(start.getTextRange().getStartOffset(), end.getTextRange().getEndOffset());
         }
-        if (anchor instanceof RsNameIdentifierOwner) {
-            PsiElement nameIdentifier = ((RsNameIdentifierOwner) anchor).getNameIdentifier();
+        return nameIdentifierRange(anchor);
+    }
+
+    @Override
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @RequiredReadAction
+    private static @Nullable TextRange nameIdentifierRange(PsiElement anchor) {
+        if (anchor instanceof RsNameIdentifierOwner owner) {
+            PsiElement nameIdentifier = owner.getNameIdentifier();
             return nameIdentifier != null ? nameIdentifier.getTextRange() : null;
         }
         return null;

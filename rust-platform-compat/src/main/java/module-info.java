@@ -28,7 +28,6 @@ open module consulo.rust.platform.compat {
     requires consulo.ui.api;
     requires consulo.ui.ex.api;
     requires consulo.ui.ex.awt.api;
-    requires consulo.usage.api;
     requires consulo.util.collection;
     requires consulo.util.concurrent;
     requires consulo.util.dataholder;
@@ -56,9 +55,6 @@ open module consulo.rust.platform.compat {
     exports com.intellij.openapi.ui;
     exports com.intellij.openapi.ui.cellvalidators;
     exports com.intellij.openapi.vcs.changes.ui;
-    exports com.intellij.refactoring.actions;
-    exports com.intellij.refactoring.move;
-    exports com.intellij.refactoring.suggested;
     exports com.intellij.structuralsearch;
     exports com.intellij.structuralsearch.impl.matcher;
     exports com.intellij.structuralsearch.impl.matcher.compiler;

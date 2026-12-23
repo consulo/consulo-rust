@@ -12,7 +12,7 @@ import consulo.util.lang.ref.SimpleReference;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
-import com.intellij.refactoring.move.MoveMultipleElementsViewDescriptor;
+import consulo.language.editor.refactoring.move.MoveMultipleElementsViewDescriptor;
 import consulo.usage.UsageInfo;
 import consulo.usage.UsageViewDescriptor;
 import consulo.util.collection.MultiMap;

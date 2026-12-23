@@ -5,13 +5,13 @@
 
 package org.rust.ide.refactoring.suggested;
 
-import consulo.project.Project;
 import consulo.language.editor.refactoring.changeSignature.ParameterInfo;
-import com.intellij.refactoring.suggested.SuggestedChangeSignatureData;
-import com.intellij.refactoring.suggested.SuggestedRefactoringExecution;
-import com.intellij.refactoring.suggested.SuggestedRefactoringSupport;
-import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
+import consulo.language.editor.refactoring.suggested.SuggestedChangeSignatureData;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringExecution;
+import consulo.language.editor.refactoring.suggested.SuggestedRefactoringSupport;
+import consulo.project.Project;
+import consulo.ui.annotation.RequiredUIAccess;
+import org.jspecify.annotations.Nullable;
 import org.rust.ide.refactoring.changeSignature.Parameter;
 import org.rust.ide.refactoring.changeSignature.ParameterProperty;
 import org.rust.ide.refactoring.changeSignature.RsChangeFunctionSignatureConfig;
@@ -21,32 +21,35 @@ import org.rust.lang.core.psi.RsFunction;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.rust.lang.core.psi.ext.impl.RsValueParameterUtil;
+import java.util.concurrent.CompletableFuture;
 
 public class RsSuggestedRefactoringExecution extends SuggestedRefactoringExecution {
-
-    public RsSuggestedRefactoringExecution(@Nonnull RsSuggestedRefactoringSupport support) {
+    public RsSuggestedRefactoringExecution(RsSuggestedRefactoringSupport support) {
         super(support);
     }
 
-    @Nullable
     @Override
-    public Object prepareChangeSignature(@Nonnull SuggestedChangeSignatureData data) {
-        if (!(data.getDeclaration() instanceof RsFunction)) return null;
-        RsFunction function = (RsFunction) data.getDeclaration();
+    public @Nullable Object prepareChangeSignature(SuggestedChangeSignatureData data) {
+        if (!(data.getDeclaration() instanceof RsFunction function)) {
+            return null;
+        }
         return RsChangeFunctionSignatureConfig.create(function);
     }
 
     @Override
-    public void performChangeSignature(
-        @Nonnull SuggestedChangeSignatureData data,
-        @Nonnull List<NewParameterValue> newParameterValues,
+    @RequiredUIAccess
+    public CompletableFuture<?> performChangeSignature(
+        SuggestedChangeSignatureData data,
+        List<NewParameterValue> newParameterValues,
         @Nullable Object preparedData
     ) {
-        if (!(preparedData instanceof RsChangeFunctionSignatureConfig)) return;
-        RsChangeFunctionSignatureConfig config = (RsChangeFunctionSignatureConfig) preparedData;
-        if (!(data.getDeclaration() instanceof RsFunction)) return;
-        RsFunction function = (RsFunction) data.getDeclaration();
+        // config holds the modified configuration changed by the user
+        if (!(preparedData instanceof RsChangeFunctionSignatureConfig config)) {
+            return CompletableFuture.completedFuture(null);
+        }
+        if (!(data.getDeclaration() instanceof RsFunction function)) {
+            return CompletableFuture.completedFuture(null);
+        }
         Project project = function.getProject();
 
         // At this point, function is restored to its old state
@@ -64,35 +67,27 @@ public class RsSuggestedRefactoringExecution extends SuggestedRefactoringExecuti
         // We need to mark "new" parameters with the new parameter index and find parameters swaps.
         int newParameterIndex = 0;
         List<SuggestedRefactoringSupport.Parameter> signatureParameters = newSignature.getParameters();
-        List<Parameter> configParameters = originalConfig.getParameters();
-        List<Parameter> parameters = new ArrayList<>();
-
-        for (int i = 0; i < signatureParameters.size(); i++) {
+        List<Parameter> configParameters = config.getParameters();
+        int parameterCount = Math.min(signatureParameters.size(), configParameters.size());
+        List<Parameter> parameters = new ArrayList<>(parameterCount);
+        for (int i = 0; i < parameterCount; i++) {
             SuggestedRefactoringSupport.Parameter signatureParameter = signatureParameters.get(i);
             Parameter parameter = configParameters.get(i);
             SuggestedRefactoringSupport.Parameter oldParameter = oldSignature.parameterById(signatureParameter.getId());
             boolean isNewParameter = oldParameter == null;
 
-            int index;
-            if (oldParameter == null) {
-                index = (-1);
-            } else {
-                index = oldSignature.parameterIndex(oldParameter);
-            }
+            int index = oldParameter == null ? ParameterInfo.NEW_PARAMETER : oldSignature.parameterIndex(oldParameter);
 
-            ParameterProperty<RsExpr> defaultValue;
+            ParameterProperty<RsExpr> defaultValue = null;
             if (isNewParameter) {
-                NewParameterValue newParameter = newParameterIndex < newParameterValues.size()
-                    ? newParameterValues.get(newParameterIndex) : null;
+                NewParameterValue newParameter =
+                    newParameterIndex < newParameterValues.size() ? newParameterValues.get(newParameterIndex) : null;
                 newParameterIndex++;
-                if (newParameter instanceof NewParameterValue.Expression) {
-                    RsExpr expr = ((NewParameterValue.Expression) newParameter).getExpression() instanceof RsExpr
-                        ? (RsExpr) ((NewParameterValue.Expression) newParameter).getExpression() : null;
-                    defaultValue = ParameterProperty.fromItem(expr);
-                } else {
-                    defaultValue = new ParameterProperty.Empty<>();
+                if (newParameter instanceof NewParameterValue.Expression expression) {
+                    defaultValue = ParameterProperty.fromItem(expression.expression() instanceof RsExpr expr ? expr : null);
                 }
-            } else {
+            }
+            if (defaultValue == null) {
                 defaultValue = new ParameterProperty.Empty<>();
             }
 
@@ -101,6 +96,6 @@ public class RsSuggestedRefactoringExecution extends SuggestedRefactoringExecuti
         originalConfig.getParameters().clear();
         originalConfig.getParameters().addAll(parameters);
 
-        new RsChangeSignatureProcessor(project, originalConfig.createChangeInfo(false)).run();
+        return new RsChangeSignatureProcessor(project, originalConfig.createChangeInfo(false)).runAsync();
     }
 }
