@@ -60,6 +60,16 @@ public class RsStubInjectedLanguageManager implements InjectedLanguageManager {
     }
 
     @Override
+    public int mapInjectedOffsetToUnescaped(PsiFile injectedFile, int injectedOffset) {
+        return injectedOffset;
+    }
+
+    @Override
+    public int mapUnescapedOffsetToInjected(PsiFile injectedFile, int offset) {
+        return offset;
+    }
+
+    @Override
     public List<TextRange> intersectWithAllEditableFragments(PsiFile injectedPsi, TextRange rangeToEdit) {
         return Collections.emptyList();
     }
