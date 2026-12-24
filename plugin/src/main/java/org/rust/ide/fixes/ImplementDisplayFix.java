@@ -6,7 +6,7 @@
 package org.rust.ide.fixes;
 
 import consulo.language.editor.inspection.FileModifier;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiFile;
@@ -91,6 +91,7 @@ public class ImplementDisplayFix extends RsQuickFixBase<RsStructOrEnumItemElemen
     }
 
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

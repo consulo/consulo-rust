@@ -9,6 +9,7 @@ import consulo.codeEditor.Editor;
 import consulo.document.Document;
 import consulo.document.RangeMarker;
 import consulo.document.util.TextRange;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
 import consulo.language.impl.psi.CodeEditUtil;
 import consulo.language.impl.psi.PsiWhiteSpaceImpl;
 import consulo.language.psi.*;
@@ -81,6 +82,11 @@ public final class IntentionInMacroUtil {
         @Nonnull PsiElement expandedElement,
         @Nonnull java.util.function.BiFunction<Editor, PsiElement, Boolean> action
     ) {
+        // The action below changes the expansion itself, which an intention preview must not do
+        if (IntentionPreviewUtils.isIntentionPreviewActive()) {
+            return;
+        }
+
         PsiFile expansionFile = expandedElement.getContainingFile();
         int offset = expandedElement.getTextOffset();
         RsIntentionInsideMacroExpansionEditor fakeEditor = new RsIntentionInsideMacroExpansionEditor(

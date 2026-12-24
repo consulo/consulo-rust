@@ -6,6 +6,7 @@
 package org.rust.ide.fixes;
 
 import consulo.codeEditor.Editor;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
 import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -51,6 +52,8 @@ public class DeriveCopyFix extends RsQuickFixBase<RsPathExpr> {
         if (!(type instanceof TyAdt)) return;
         TyAdt adtType = (TyAdt) type;
         RsItemElement item = RsElementUtil.findPreviewCopyIfNeeded(adtType.getItem());
+        // The item is in another file, which a preview must not change
+        if (IntentionPreviewUtils.isIntentionPreviewActive() && !RsElementUtil.isIntentionPreviewElement(item)) return;
 
         ImplLookup implLookup = ImplLookup.relativeTo(item);
         boolean isCloneImplemented = implLookup.isClone(adtType).isTrue();

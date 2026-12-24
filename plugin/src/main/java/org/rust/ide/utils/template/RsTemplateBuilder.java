@@ -275,7 +275,8 @@ public final class RsTemplateBuilder {
         TemplateManager.getInstance(project).startTemplate(hostEditor, template);
         TemplateState templateState = TemplateManager.getInstance(project).getTemplateState(hostEditor);
 
-        boolean isAlreadyFinished = templateState.isFinished(); // Can be true in unit tests
+        // Can be true in unit tests and in an intention preview, where there is no state left once the template is finished
+        boolean isAlreadyFinished = templateState == null || templateState.isFinished();
         for (TemplateEditingListener listener : listeners) {
             if (isAlreadyFinished) {
                 listener.templateFinished(template, false);

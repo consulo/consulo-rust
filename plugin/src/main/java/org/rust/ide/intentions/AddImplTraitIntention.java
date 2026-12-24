@@ -6,7 +6,7 @@
 package org.rust.ide.intentions;
 
 import consulo.language.editor.CodeInsightUtilCore;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.template.macro.MacroCallNode;
 import consulo.language.editor.template.macro.CompleteMacro;
 import consulo.application.ApplicationManager;
@@ -176,6 +176,7 @@ public class AddImplTraitIntention extends RsElementBaseIntentionAction<AddImplT
     }
 
     // No intention preview because user has to choose trait manually
+    @Override
     public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

@@ -5,7 +5,7 @@
 
 package org.rust.ide.refactoring.implementMembers;
 
-import com.intellij.codeInsight.intention.preview.IntentionPreviewUtils;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
 import consulo.application.ApplicationManager;
 import consulo.codeEditor.Editor;
 import consulo.language.psi.PsiElement;

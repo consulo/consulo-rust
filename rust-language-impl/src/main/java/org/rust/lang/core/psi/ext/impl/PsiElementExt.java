@@ -134,7 +134,7 @@ public final class PsiElementExt {
     }
 
     public static boolean isIntentionPreviewElement(@Nonnull PsiElement element) {
-        return com.intellij.codeInsight.intention.preview.IntentionPreviewUtils.isPreviewElement(element);
+        return consulo.language.editor.intention.preview.IntentionPreviewUtils.isPreviewElement(element);
     }
 
     @Nullable

@@ -6,7 +6,7 @@
 package org.rust.ide.intentions.createFromUsage;
 
 import consulo.navigation.NavigationRunner;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiDocumentManager;
@@ -148,6 +148,7 @@ public class CreateStructIntention extends RsElementBaseIntentionAction<CreateSt
     }
 
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

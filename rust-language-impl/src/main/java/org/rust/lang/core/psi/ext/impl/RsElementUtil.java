@@ -6,7 +6,10 @@
 package org.rust.lang.core.psi.ext.impl;
 
 import org.rust.lang.core.psi.ext.impl.PsiElementUtil;
+import consulo.codeEditor.Editor;
 import consulo.component.util.ModificationTracker;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
+import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.ast.IElementType;
@@ -414,23 +417,21 @@ public final class RsElementUtil {
         return false;
     }
 
-    @SuppressWarnings("unchecked")
+    /**
+     * A quick-fix which computes a preview is called on a copy of the original file, but a {@code resolve} in it can return
+     * an element of the original file, which must not be modified. Thus, this method should be called on the {@code resolve}
+     * result to obtain the same element in the copy. An element of any other file is returned as is.
+     */
     @Nonnull
     public static <T extends PsiElement> T findPreviewCopyIfNeeded(@Nonnull T element) {
-        // Delegate to intention preview utility - in Java the element is returned as-is
-        // unless we're in a preview context
-        PsiFile file = element.getContainingFile();
-        if (file != null && file.getOriginalFile() != file) {
-            // We're in a copy/preview - try to find the equivalent element
-            PsiElement original = file.getOriginalFile().findElementAt(element.getTextRange().getStartOffset());
-            if (original != null) {
-                PsiElement parent = PsiTreeUtil.getParentOfType(original, element.getClass(), false);
-                if (parent != null && element.getClass().isInstance(parent)) {
-                    return (T) parent;
-                }
-            }
-        }
-        return element;
+        Editor previewEditor = IntentionPreviewUtils.getPreviewEditor();
+        if (previewEditor == null) return element;
+        PsiFile copyFile = PsiDocumentManager.getInstance(element.getProject()).getPsiFile(previewEditor.getDocument());
+        if (copyFile == null) return element;
+        PsiFile originalFile = IntentionPreviewUtils.getOriginalFile(copyFile);
+        if (originalFile == null || element.getContainingFile() != originalFile) return element;
+        T elementInCopy = PsiTreeUtil.findSameElementInCopy(element, copyFile);
+        return elementInCopy != null ? elementInCopy : element;
     }
 
     @Nullable

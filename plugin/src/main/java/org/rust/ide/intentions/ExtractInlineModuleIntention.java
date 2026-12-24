@@ -5,7 +5,7 @@
 
 package org.rust.ide.intentions;
 
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiElement;
@@ -74,6 +74,7 @@ public class ExtractInlineModuleIntention extends RsElementBaseIntentionAction<R
         ctx.delete();
     }
 
+    @Override
     public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

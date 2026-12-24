@@ -6,6 +6,7 @@
 package org.rust.ide.fixes;
 
 import consulo.codeEditor.Editor;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
 import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -52,6 +53,8 @@ public class AddDefinitionToTraitFix extends RsQuickFixBase<RsAbstractable> {
         RsTraitItem trait = RsTraitRefUtil.resolveToTrait(traitRef);
         if (trait == null) return;
         trait = (RsTraitItem) RsElementUtil.findPreviewCopyIfNeeded(trait);
+        // The trait is in another file, which a preview must not change
+        if (IntentionPreviewUtils.isIntentionPreviewActive() && !RsElementUtil.isIntentionPreviewElement(trait)) return;
 
         RsPsiFactory factory = new RsPsiFactory(project);
         RsAbstractable newMember = (RsAbstractable) RsExtractTraitProcessor.makeAbstract(element.copy(), factory);

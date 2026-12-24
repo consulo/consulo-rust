@@ -6,6 +6,7 @@
 package org.rust.ide.fixes;
 
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import consulo.language.editor.inspection.FileModifier.SafeFieldForPreview;
 import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
 import consulo.document.Document;
 import consulo.codeEditor.Editor;
@@ -24,6 +25,7 @@ public class ApplySuggestionFix extends LocalQuickFixAndIntentionActionOnPsiElem
     private final String myMessage;
     private final String myReplacement;
     private final RustcMessage.Applicability myApplicability;
+    @SafeFieldForPreview
     private final TextRange myTextRange;
 
     public ApplySuggestionFix(

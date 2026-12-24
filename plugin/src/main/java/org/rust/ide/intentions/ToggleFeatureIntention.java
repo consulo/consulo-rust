@@ -6,7 +6,7 @@
 package org.rust.ide.intentions;
 
 import consulo.language.editor.intention.HighPriorityAction;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
 import consulo.language.psi.PsiElement;
@@ -151,6 +151,7 @@ public class ToggleFeatureIntention extends RsElementBaseIntentionAction<ToggleF
 
     // No intention preview because it doesn't modify any code
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

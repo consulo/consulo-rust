@@ -7,6 +7,7 @@ package org.rust.ide.fixes;
 
 import consulo.language.editor.inspection.FileModifier.SafeFieldForPreview;
 import consulo.codeEditor.Editor;
+import consulo.language.editor.intention.preview.IntentionPreviewUtils;
 import consulo.project.Project;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.SmartPointerManager;
@@ -78,6 +79,8 @@ public class DeriveDebugAndChangeFormatToDebugFix extends RsQuickFixBase<RsExpr>
         PsiDocumentManager.getInstance(project).commitDocument(document);
         var adtElement = adt.getElement();
         if (adtElement == null) return;
+        // The item is in another file, which a preview must not change
+        if (IntentionPreviewUtils.isIntentionPreviewActive() && !RsElementUtil.isIntentionPreviewElement(adtElement)) return;
         DeriveTraitsFix.invokeStatic((org.rust.lang.core.psi.ext.RsStructOrEnumItemElement) adtElement, "Debug");
     }
 }

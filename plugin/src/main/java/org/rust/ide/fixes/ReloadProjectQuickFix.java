@@ -22,6 +22,11 @@ public class ReloadProjectQuickFix implements LocalQuickFix {
     }
 
     @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
     public void applyFix(@Nonnull Project project, @Nonnull ProblemDescriptor descriptor) {
         SaveAllDocumentsUtil.saveAllDocuments();
         CargoProjectServiceUtil.getCargoProjects(project).refreshAllProjects();

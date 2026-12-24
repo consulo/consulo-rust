@@ -5,7 +5,7 @@
 
 package org.rust.ide.intentions;
 
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
@@ -65,6 +65,7 @@ public class IntroduceLocalVariableIntention extends RsElementBaseIntentionActio
         IntroduceVariableImpl.extractExpression(editor, ctx, false, RustLocalize.commandNameIntroduceLocalVariable());
     }
 
+    @Override
     public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

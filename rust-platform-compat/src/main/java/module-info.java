@@ -39,7 +39,6 @@ open module consulo.rust.platform.compat {
     exports com.intellij.codeInsight.completion.ml;
     exports com.intellij.codeInsight.daemon.impl.focusMode;
     exports com.intellij.codeInsight.folding;
-    exports com.intellij.codeInsight.intention.preview;
     exports com.intellij.codeInspection.ui;
     exports com.intellij.execution.configurations;
     exports com.intellij.execution.console;

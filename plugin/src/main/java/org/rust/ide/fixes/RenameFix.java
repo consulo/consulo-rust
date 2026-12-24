@@ -5,7 +5,7 @@
 
 package org.rust.ide.fixes;
 
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.codeEditor.Editor;
 import consulo.project.Project;
@@ -75,11 +75,13 @@ public class RenameFix extends RsQuickFixBase<PsiNamedElement> {
     }
 
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull ProblemDescriptor previewDescriptor) {
         return IntentionPreviewInfo.EMPTY;
     }
 
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

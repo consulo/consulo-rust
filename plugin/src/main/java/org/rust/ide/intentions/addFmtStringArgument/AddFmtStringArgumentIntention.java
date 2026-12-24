@@ -4,7 +4,7 @@
  */
 package org.rust.ide.intentions.addFmtStringArgument;
 
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
@@ -217,6 +217,7 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
     }
 
     @Nonnull
+    @Override
     public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         return IntentionPreviewInfo.EMPTY;
     }

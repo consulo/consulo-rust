@@ -107,6 +107,11 @@ public class RsDetachedFileInspection extends RsLocalInspectionTool {
         }
 
         @Override
+        public boolean startInWriteAction() {
+            return false;
+        }
+
+        @Override
         public void applyFix(@Nonnull Project project, @Nonnull ProblemDescriptor descriptor) {
             PsiElement startElement = descriptor.getStartElement();
             if (!(startElement instanceof RsFile)) return;
