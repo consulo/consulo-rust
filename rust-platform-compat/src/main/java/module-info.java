@@ -18,7 +18,6 @@ open module consulo.rust.platform.compat {
     requires consulo.language.api;
     requires consulo.language.code.style.api;
     requires consulo.language.editor.api;
-    requires consulo.language.editor.refactoring.api;
     requires consulo.localize.api;
     requires consulo.module.api;
     requires consulo.module.content.api;
@@ -41,7 +40,6 @@ open module consulo.rust.platform.compat {
     exports com.intellij.codeInsight.daemon.impl.focusMode;
     exports com.intellij.codeInsight.folding;
     exports com.intellij.codeInsight.intention.preview;
-    exports com.intellij.codeInsight.template.postfix.templates;
     exports com.intellij.codeInspection.ui;
     exports com.intellij.execution.configurations;
     exports com.intellij.execution.console;

@@ -8,6 +8,7 @@ package org.rust.ide.inspections.lints;
 
 import consulo.document.util.Segment;
 import consulo.document.util.TextRange;
+import consulo.language.editor.refactoring.suggested.TextRangeUtils;
 import consulo.language.psi.PsiElement;
 import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
@@ -24,7 +25,6 @@ import org.rust.openapiext.DocumentExtUtil;
 
 import java.util.*;
 import org.rust.lang.core.injected.RsDoctestLanguageInjector;
-import org.rust.stdext.Utils;
 import consulo.localize.LocalizeValue;
 import consulo.annotation.component.ExtensionImpl;
 
@@ -99,7 +99,7 @@ public class RsUnreachableCodeInspection extends RsLintInspection {
             ? func.getContainingFile().getViewProvider().getDocument().getImmutableCharSequence()
             : null;
         if (chars == null) return;
-        TextRange strippedRange = Utils.stripWhitespace(range, chars);
+        TextRange strippedRange = TextRangeUtils.stripWhitespace(range, chars);
         TextRange strippedRangeInFunction = strippedRange.shiftLeft(func.getTextRange().getStartOffset());
 
         registerLintProblem(

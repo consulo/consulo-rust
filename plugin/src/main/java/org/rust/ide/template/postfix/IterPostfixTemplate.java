@@ -7,7 +7,7 @@ package org.rust.ide.template.postfix;
 
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TextExpression;
-import com.intellij.codeInsight.template.postfix.templates.StringBasedPostfixTemplate;
+import consulo.language.editor.refactoring.postfixTemplate.StringBasedPostfixTemplate;
 import consulo.language.psi.PsiElement;
 
 public class IterPostfixTemplate extends StringBasedPostfixTemplate {

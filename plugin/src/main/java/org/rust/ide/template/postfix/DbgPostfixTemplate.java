@@ -5,7 +5,7 @@
 
 package org.rust.ide.template.postfix;
 
-import com.intellij.codeInsight.template.postfix.templates.StringBasedPostfixTemplate;
+import consulo.language.editor.refactoring.postfixTemplate.StringBasedPostfixTemplate;
 import consulo.language.psi.PsiElement;
 
 public class DbgPostfixTemplate extends StringBasedPostfixTemplate {

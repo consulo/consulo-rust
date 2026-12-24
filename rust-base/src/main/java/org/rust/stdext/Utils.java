@@ -5,7 +5,6 @@
 
 package org.rust.stdext;
 
-import consulo.document.util.TextRange;
 import consulo.util.lang.StringUtil;
 import consulo.virtualFileSystem.VirtualFile;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -57,22 +56,5 @@ public final class Utils {
 
     public static boolean isPowerOfTwo(long value) {
         return value > 0 && (value & (value - 1)) == 0L;
-    }
-
-    /**
-     * Strips leading and trailing whitespace characters from the given range within the char sequence.
-     */
-    @Nonnull
-    public static TextRange stripWhitespace(@Nonnull TextRange range, @Nonnull CharSequence chars) {
-        int start = range.getStartOffset();
-        int end = range.getEndOffset();
-        int length = chars.length();
-        while (start < end && start < length && Character.isWhitespace(chars.charAt(start))) {
-            start++;
-        }
-        while (end > start && end <= length && Character.isWhitespace(chars.charAt(end - 1))) {
-            end--;
-        }
-        return TextRange.create(start, end);
     }
 }
