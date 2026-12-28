@@ -272,8 +272,6 @@ settings.rust.code.style.indent.where.clause:
     text: 'Indent ''where'' clause'
 settings.rust.code.style.match.expressions.in.one.line:
     text: 'Match expressions in one line'
-settings.rust.code.style.name:
-    text: 'Rust'
 settings.rust.code.style.punctuation:
     text: 'Punctuation'
 settings.rust.color.associated.function.call:

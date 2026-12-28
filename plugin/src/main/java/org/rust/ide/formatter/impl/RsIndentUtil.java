@@ -13,6 +13,7 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.formatter.RsFmtContext;
 import org.rust.ide.formatter.blocks.RsFmtBlock;
+import org.rust.ide.formatter.settings.RsCodeStyle;
 import org.rust.lang.core.psi.RsExpr;
 import org.rust.lang.core.psi.RsIfExpr;
 import org.rust.lang.core.psi.RsMatchExpr;
@@ -43,7 +44,7 @@ public final class RsIndentUtil {
         //     -> ...
         //     where ... {}
         if (childType == RET_TYPE
-            || (childType == WHERE_CLAUSE && block.getCtx().getRustSettings().INDENT_WHERE_CLAUSE)) {
+            || (childType == WHERE_CLAUSE && block.getCtx().getValues().get(RsCodeStyle.INDENT_WHERE_CLAUSE))) {
             return Indent.getNormalIndent();
         }
 

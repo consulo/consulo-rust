@@ -9,7 +9,8 @@ import consulo.language.codeStyle.CodeStyle;
 import consulo.language.ast.ASTNode;
 import consulo.language.psi.PsiFile;
 import jakarta.annotation.Nonnull;
-import org.rust.ide.formatter.settings.RsCodeStyleSettings;
+import org.rust.ide.formatter.settings.RsCodeStyle;
+import org.rust.lang.RsLanguage;
 
 public final class RsFormatProcessorUtil {
 
@@ -19,6 +20,6 @@ public final class RsFormatProcessorUtil {
     public static boolean shouldRunPunctuationProcessor(@Nonnull ASTNode element) {
         if (!element.getPsi().isValid()) return false; // EA-110296, element might be invalid for some plugins
         PsiFile containingFile = element.getPsi().getContainingFile();
-        return !CodeStyle.getCustomSettings(containingFile, RsCodeStyleSettings.class).PRESERVE_PUNCTUATION;
+        return !CodeStyle.getSettings(containingFile).getValues(RsLanguage.INSTANCE).get(RsCodeStyle.PRESERVE_PUNCTUATION);
     }
 }

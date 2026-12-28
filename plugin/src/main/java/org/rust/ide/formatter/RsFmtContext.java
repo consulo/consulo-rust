@@ -9,17 +9,17 @@ import consulo.language.codeStyle.Alignment;
 import consulo.language.codeStyle.SpacingBuilder;
 import consulo.language.codeStyle.CodeStyleSettings;
 import consulo.language.codeStyle.CommonCodeStyleSettings;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.formatter.impl.RsSpacingUtil;
-import org.rust.ide.formatter.settings.RsCodeStyleSettings;
 import org.rust.lang.RsLanguage;
 
 import java.util.Objects;
 
 public final class RsFmtContext {
     private final CommonCodeStyleSettings myCommonSettings;
-    private final RsCodeStyleSettings myRustSettings;
+    private final CodeStyleValues myValues;
     private final SpacingBuilder mySpacingBuilder;
 
     /**
@@ -38,21 +38,21 @@ public final class RsFmtContext {
     private final boolean myMetLBrace;
 
     public RsFmtContext(@Nonnull CommonCodeStyleSettings commonSettings,
-                        @Nonnull RsCodeStyleSettings rustSettings,
+                        @Nonnull CodeStyleValues values,
                         @Nonnull SpacingBuilder spacingBuilder,
                         @Nullable Alignment sharedAlignment,
                         boolean metLBrace) {
         myCommonSettings = commonSettings;
-        myRustSettings = rustSettings;
+        myValues = values;
         mySpacingBuilder = spacingBuilder;
         mySharedAlignment = sharedAlignment;
         myMetLBrace = metLBrace;
     }
 
     public RsFmtContext(@Nonnull CommonCodeStyleSettings commonSettings,
-                        @Nonnull RsCodeStyleSettings rustSettings,
+                        @Nonnull CodeStyleValues values,
                         @Nonnull SpacingBuilder spacingBuilder) {
-        this(commonSettings, rustSettings, spacingBuilder, null, false);
+        this(commonSettings, values, spacingBuilder, null, false);
     }
 
     @Nonnull
@@ -61,8 +61,8 @@ public final class RsFmtContext {
     }
 
     @Nonnull
-    public RsCodeStyleSettings getRustSettings() {
-        return myRustSettings;
+    public CodeStyleValues getValues() {
+        return myValues;
     }
 
     @Nonnull
@@ -81,14 +81,14 @@ public final class RsFmtContext {
 
     @Nonnull
     public RsFmtContext copy(@Nullable Alignment sharedAlignment, boolean metLBrace) {
-        return new RsFmtContext(myCommonSettings, myRustSettings, mySpacingBuilder, sharedAlignment, metLBrace);
+        return new RsFmtContext(myCommonSettings, myValues, mySpacingBuilder, sharedAlignment, metLBrace);
     }
 
     @Nonnull
     public static RsFmtContext create(@Nonnull CodeStyleSettings settings) {
         CommonCodeStyleSettings commonSettings = settings.getCommonSettings(RsLanguage.INSTANCE);
-        RsCodeStyleSettings rustSettings = RsFormatterUtil.getRustSettings(settings);
-        return new RsFmtContext(commonSettings, rustSettings, RsSpacingUtil.createSpacingBuilder(commonSettings, rustSettings));
+        CodeStyleValues values = settings.getValues(RsLanguage.INSTANCE);
+        return new RsFmtContext(commonSettings, values, RsSpacingUtil.createSpacingBuilder(commonSettings, values));
     }
 
     @Override
@@ -98,21 +98,21 @@ public final class RsFmtContext {
         RsFmtContext that = (RsFmtContext) o;
         return myMetLBrace == that.myMetLBrace
             && Objects.equals(myCommonSettings, that.myCommonSettings)
-            && Objects.equals(myRustSettings, that.myRustSettings)
+            && Objects.equals(myValues, that.myValues)
             && Objects.equals(mySpacingBuilder, that.mySpacingBuilder)
             && Objects.equals(mySharedAlignment, that.mySharedAlignment);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(myCommonSettings, myRustSettings, mySpacingBuilder, mySharedAlignment, myMetLBrace);
+        return Objects.hash(myCommonSettings, myValues, mySpacingBuilder, mySharedAlignment, myMetLBrace);
     }
 
     @Override
     public String toString() {
         return "RsFmtContext(" +
             "commonSettings=" + myCommonSettings +
-            ", rustSettings=" + myRustSettings +
+            ", values=" + myValues +
             ", spacingBuilder=" + mySpacingBuilder +
             ", sharedAlignment=" + mySharedAlignment +
             ", metLBrace=" + myMetLBrace +

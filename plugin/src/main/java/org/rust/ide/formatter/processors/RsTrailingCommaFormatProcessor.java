@@ -17,8 +17,8 @@ import consulo.language.codeStyle.PostFormatProcessor;
 import consulo.language.codeStyle.PostFormatProcessorHelper;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.ide.formatter.RsFormatterUtil;
 import org.rust.ide.formatter.impl.RsFmtImplUtil;
+import org.rust.ide.formatter.settings.RsCodeStyle;
 import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsBlockFields;
 import org.rust.lang.core.psi.RsElementTypes;
@@ -48,7 +48,7 @@ public class RsTrailingCommaFormatProcessor implements PostFormatProcessor {
                                                        @Nullable TextRange range) {
         PostFormatProcessorHelper helper = new PostFormatProcessorHelper(settings.getCommonSettings(RsLanguage.INSTANCE));
         helper.setResultTextRange(range);
-        if (RsFormatterUtil.getRustSettings(settings).PRESERVE_PUNCTUATION) return helper;
+        if (settings.getValues(RsLanguage.INSTANCE).get(RsCodeStyle.PRESERVE_PUNCTUATION)) return helper;
 
         source.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override

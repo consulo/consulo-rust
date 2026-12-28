@@ -10,6 +10,7 @@ import consulo.language.ast.IElementType;
 import jakarta.annotation.Nonnull;
 import org.rust.ide.formatter.RsAlignmentStrategy;
 import org.rust.ide.formatter.blocks.RsFmtBlock;
+import org.rust.ide.formatter.settings.RsCodeStyle;
 
 import static org.rust.lang.core.psi.RsElementTypes.*;
 
@@ -57,8 +58,8 @@ public final class RsAlignmentUtil {
         if (RsFmtImplUtil.FN_DECLS.contains(elementType)) {
             return RsAlignmentStrategy.shared()
                 .alignIf((c, p, ctx) ->
-                    (c.getElementType() == RET_TYPE && block.getCtx().getRustSettings().ALIGN_RET_TYPE)
-                        || (c.getElementType() == WHERE_CLAUSE && block.getCtx().getRustSettings().ALIGN_WHERE_CLAUSE)
+                    (c.getElementType() == RET_TYPE && block.getCtx().getValues().get(RsCodeStyle.ALIGN_RET_TYPE))
+                        || (c.getElementType() == WHERE_CLAUSE && block.getCtx().getValues().get(RsCodeStyle.ALIGN_WHERE_CLAUSE))
                 );
         }
 
@@ -77,19 +78,19 @@ public final class RsAlignmentUtil {
         if (elementType == WHERE_CLAUSE) {
             return RsAlignmentStrategy.wrap()
                 .alignIf(WHERE_PRED)
-                .alignIf(block.getCtx().getRustSettings().ALIGN_WHERE_BOUNDS);
+                .alignIf(block.getCtx().getValues().get(RsCodeStyle.ALIGN_WHERE_BOUNDS));
         }
 
         if (elementType == TYPE_PARAMETER_LIST) {
             return RsAlignmentStrategy.wrap()
                 .alignIf(TYPE_PARAMETER, LIFETIME_PARAMETER)
-                .alignIf(block.getCtx().getRustSettings().ALIGN_TYPE_PARAMS);
+                .alignIf(block.getCtx().getValues().get(RsCodeStyle.ALIGN_TYPE_PARAMS));
         }
 
         if (elementType == FOR_LIFETIMES) {
             return RsAlignmentStrategy.wrap()
                 .alignIf(LIFETIME_PARAMETER)
-                .alignIf(block.getCtx().getRustSettings().ALIGN_TYPE_PARAMS);
+                .alignIf(block.getCtx().getValues().get(RsCodeStyle.ALIGN_TYPE_PARAMS));
         }
 
         return RsAlignmentStrategy.NullStrategy;

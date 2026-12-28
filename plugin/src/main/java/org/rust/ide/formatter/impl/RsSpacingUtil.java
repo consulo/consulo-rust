@@ -14,13 +14,14 @@ import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.ast.TokenType;
 import consulo.language.codeStyle.CommonCodeStyleSettings;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.language.impl.ast.TreeUtil;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.formatter.RsFmtContext;
-import org.rust.ide.formatter.settings.RsCodeStyleSettings;
+import org.rust.ide.formatter.settings.RsCodeStyle;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.PsiElementUtil;
 import org.rust.lang.core.psi.ext.RsItemElement;
@@ -38,7 +39,7 @@ public final class RsSpacingUtil {
 
     @Nonnull
     public static SpacingBuilder createSpacingBuilder(@Nonnull CommonCodeStyleSettings commonSettings,
-                                                      @Nonnull RsCodeStyleSettings rustSettings) {
+                                                      @Nonnull CodeStyleValues values) {
 
         TokenSet ts_BLOCK_FIELDS_ENUM_BODY = tokenSetOf(BLOCK_FIELDS, ENUM_BODY);
         TokenSet ts_BLOCK_FIELDS_STRUCT_LITERAL_BODY = tokenSetOf(BLOCK_FIELDS, STRUCT_LITERAL_BODY);
@@ -129,7 +130,7 @@ public final class RsSpacingUtil {
             .betweenInside(IDENTIFIER, TUPLE_FIELDS, ENUM_VARIANT).spaces(0)
             .betweenInside(IDENTIFIER, VARIANT_DISCRIMINANT, ENUM_VARIANT).spaces(1);
 
-        int spacesAroundAssocTypeBinding = rustSettings.SPACE_AROUND_ASSOC_TYPE_BINDING ? 1 : 0;
+        int spacesAroundAssocTypeBinding = values.get(RsCodeStyle.SPACE_AROUND_ASSOC_TYPE_BINDING) ? 1 : 0;
 
         SpacingBuilder sb3 = sb2
             //== types
@@ -149,7 +150,7 @@ public final class RsSpacingUtil {
             .beforeInside(LPAREN, PAT_TUPLE_STRUCT).spaces(0)
             .beforeInside(LBRACK, INDEX_EXPR).spaces(0)
             .afterInside(VALUE_PARAMETER_LIST, LAMBDA_EXPR).spacing(1, 1, 0, true, 1)
-            .between(MATCH_ARM, MATCH_ARM).spacing(1, 1, rustSettings.ALLOW_ONE_LINE_MATCH ? 0 : 1, true, 1)
+            .between(MATCH_ARM, MATCH_ARM).spacing(1, 1, values.get(RsCodeStyle.ALLOW_ONE_LINE_MATCH) ? 0 : 1, true, 1)
             .between(BLOCK, ELSE_BRANCH).spacing(1, 1, 0, false, 0)
             .betweenInside(ELSE, BLOCK, ELSE_BRANCH).spacing(1, 1, 0, false, 0)
 
@@ -244,8 +245,10 @@ public final class RsSpacingUtil {
 
         // Format blank lines between top level items
         if (RsFmtImplUtil.isTopLevelItem(sc.myNcPsi1) && RsFmtImplUtil.isTopLevelItem(sc.myNcPsi2)) {
-            int minLineFeeds = 1 + (needsBlankLineBetweenItems(sc) ? sc.myCtx.getRustSettings().MIN_NUMBER_OF_BLANKS_BETWEEN_ITEMS : 0);
-            return lineBreak(minLineFeeds,
+            int minBlankLines = needsBlankLineBetweenItems(sc)
+                ? sc.myCtx.getValues().get(RsCodeStyle.MIN_NUMBER_OF_BLANKS_BETWEEN_ITEMS)
+                : 0;
+            return lineBreak(1 + minBlankLines,
                 sc.myCtx.getCommonSettings().KEEP_LINE_BREAKS,
                 sc.myCtx.getCommonSettings().KEEP_BLANK_LINES_IN_DECLARATIONS);
         }

@@ -69,7 +69,6 @@ open module consulo.rust.base {
     requires transitive consulo.language.editor.refactoring.api;
     requires transitive consulo.language.editor.ui.api;
     requires transitive consulo.language.code.style.api;
-    requires transitive consulo.language.code.style.ui.api;
     requires transitive consulo.language.spellchecker.api;
     requires transitive consulo.language.duplicate.analysis.api;
     requires transitive consulo.build.ui.api;
