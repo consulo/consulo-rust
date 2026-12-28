@@ -6,9 +6,7 @@
 package org.rust.ide.actions;
 
 import consulo.language.editor.scope.AnalysisScope;
-import consulo.language.editor.inspection.scheme.InspectionManager;
 import consulo.ide.impl.idea.codeInspection.actions.RunInspectionIntention;
-import consulo.ide.impl.idea.codeInspection.ex.InspectionManagerImpl;
 import consulo.ui.ex.action.AnActionEvent;
 import consulo.project.Project;
 import consulo.util.dataholder.Key;
@@ -39,8 +37,7 @@ public class RsRunExternalLinterAction extends RunCargoCommandActionBase {
         var currentProfile = InspectionProjectProfileManager.getInstance(project).getCurrentProfile();
         var wrapper = currentProfile.getInspectionTool(RsExternalLinterInspection.SHORT_NAME, project);
         if (wrapper == null) return;
-        InspectionManagerImpl managerEx = (InspectionManagerImpl) InspectionManager.getInstance(project);
-        var inspectionContext = RunInspectionIntention.createContext(wrapper, managerEx, null);
+        var inspectionContext = RunInspectionIntention.createContext(wrapper, project, null);
 
         CargoProject cargoProject = RunConfigUtil.getAppropriateCargoProject(e.getDataContext());
         inspectionContext.putUserData(CARGO_PROJECT, cargoProject);
