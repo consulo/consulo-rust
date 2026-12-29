@@ -9,7 +9,7 @@ import consulo.language.editor.annotation.HighlightSeverity;
 import consulo.codeEditor.DefaultLanguageHighlighterColors;
 import consulo.codeEditor.HighlighterColors;
 import consulo.colorScheme.TextAttributesKey;
-import consulo.configurable.OptionsBundle;
+import consulo.configurable.localize.ConfigurableLocalize;
 import consulo.colorScheme.setting.AttributesDescriptor;
 
 import org.rust.RsBundle;
@@ -63,8 +63,8 @@ public enum RsColor {
     FORMAT_PARAMETER(RsBundle.messagePointer("settings.rust.color.format.parameter"), DefaultLanguageHighlighterColors.VALID_STRING_ESCAPE),
     FORMAT_SPECIFIER(RsBundle.messagePointer("settings.rust.color.format.specifier"), HighlighterColors.TEXT),
 
-    BLOCK_COMMENT(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.block.comment")), DefaultLanguageHighlighterColors.BLOCK_COMMENT),
-    EOL_COMMENT(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.line.comment")), DefaultLanguageHighlighterColors.LINE_COMMENT),
+    BLOCK_COMMENT(ConfigurableLocalize.optionsLanguageDefaultsBlockComment(), DefaultLanguageHighlighterColors.BLOCK_COMMENT),
+    EOL_COMMENT(ConfigurableLocalize.optionsLanguageDefaultsLineComment(), DefaultLanguageHighlighterColors.LINE_COMMENT),
 
     DOC_COMMENT(RsBundle.messagePointer("settings.rust.color.rustdoc.comment"), DefaultLanguageHighlighterColors.DOC_COMMENT),
     DOC_HEADING(RsBundle.messagePointer("settings.rust.color.rustdoc.heading"), DefaultLanguageHighlighterColors.DOC_COMMENT_TAG),
@@ -73,14 +73,14 @@ public enum RsColor {
     DOC_STRONG(RsBundle.messagePointer("settings.rust.color.rustdoc.bold")),
     DOC_CODE(RsBundle.messagePointer("settings.rust.color.rustdoc.code"), DefaultLanguageHighlighterColors.DOC_COMMENT_MARKUP),
 
-    BRACES(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.braces")), DefaultLanguageHighlighterColors.BRACES),
-    BRACKETS(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.brackets")), DefaultLanguageHighlighterColors.BRACKETS),
+    BRACES(ConfigurableLocalize.optionsLanguageDefaultsBraces(), DefaultLanguageHighlighterColors.BRACES),
+    BRACKETS(ConfigurableLocalize.optionsLanguageDefaultsBrackets(), DefaultLanguageHighlighterColors.BRACKETS),
     OPERATORS(RsBundle.messagePointer("settings.rust.color.operation.sign"), DefaultLanguageHighlighterColors.OPERATION_SIGN),
     Q_OPERATOR(RsBundle.messagePointer("settings.rust.color.question.mark"), DefaultLanguageHighlighterColors.KEYWORD),
-    SEMICOLON(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.semicolon")), DefaultLanguageHighlighterColors.SEMICOLON),
-    DOT(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.dot")), DefaultLanguageHighlighterColors.DOT),
-    COMMA(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.comma")), DefaultLanguageHighlighterColors.COMMA),
-    PARENTHESES(((java.util.function.Supplier<String>) () -> consulo.configurable.OptionsBundle.message("options.language.defaults.parentheses")), DefaultLanguageHighlighterColors.PARENTHESES),
+    SEMICOLON(ConfigurableLocalize.optionsLanguageDefaultsSemicolon(), DefaultLanguageHighlighterColors.SEMICOLON),
+    DOT(ConfigurableLocalize.optionsLanguageDefaultsDot(), DefaultLanguageHighlighterColors.DOT),
+    COMMA(ConfigurableLocalize.optionsLanguageDefaultsComma(), DefaultLanguageHighlighterColors.COMMA),
+    PARENTHESES(ConfigurableLocalize.optionsLanguageDefaultsParentheses(), DefaultLanguageHighlighterColors.PARENTHESES),
 
     ATTRIBUTE(RsBundle.messagePointer("settings.rust.color.attribute"), DefaultLanguageHighlighterColors.METADATA),
     UNSAFE_CODE(RsBundle.messagePointer("settings.rust.color.unsafe.code")),
