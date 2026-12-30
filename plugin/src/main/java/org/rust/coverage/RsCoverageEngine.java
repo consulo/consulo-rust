@@ -21,8 +21,6 @@ import consulo.execution.coverage.data.CoverageUnit;
 import consulo.execution.coverage.view.CoverageViewExtension;
 import consulo.execution.coverage.CoverageViewManager;
 import consulo.execution.coverage.view.DirectoryCoverageViewExtension;
-import consulo.execution.coverage.view.ElementColumnInfo;
-import consulo.execution.coverage.view.PercentageCoverageColumnInfo;
 import consulo.localize.LocalizeValue;
 import consulo.execution.configuration.RunConfigurationBase;
 import consulo.execution.coverage.CoverageEnabledConfiguration;
@@ -39,7 +37,6 @@ import consulo.virtualFileSystem.util.VirtualFileUtil;
 import consulo.virtualFileSystem.VirtualFile;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.ui.ex.awt.ColumnInfo;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -141,19 +138,6 @@ public class RsCoverageEngine extends CoverageEngine {
         @Nonnull CoverageViewManager.StateBean stateBean
     ) {
         return new DirectoryCoverageViewExtension(project, getCoverageAnnotator(project), suiteBundle, stateBean) {
-            @Override
-            public ColumnInfo[] createColumnInfos() {
-                return new ColumnInfo[]{
-                    new ElementColumnInfo(),
-                    new PercentageCoverageColumnInfo(
-                        1,
-                        LocalizeValue.of(RsBundle.message("column.name.covered")),
-                        getSuitesBundle(),
-                        getStateBean()
-                    )
-                };
-            }
-
             @Override
             public List<AbstractTreeNode> getChildrenNodes(AbstractTreeNode node) {
                 // Only Rust sources carry coverage, and the project settings folder is never of interest.

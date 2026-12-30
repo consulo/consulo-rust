@@ -9,9 +9,9 @@ import consulo.execution.coverage.BaseCoverageSuite;
 import consulo.execution.coverage.CoverageEngine;
 import consulo.execution.coverage.CoverageFileProvider;
 import consulo.execution.coverage.CoverageRunner;
+import consulo.execution.coverage.CoverageSuiteState;
 import consulo.process.ProcessHandler;
 import consulo.project.Project;
-import org.jdom.Element;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
@@ -61,19 +61,16 @@ public class RsCoverageSuite extends BaseCoverageSuite {
     }
 
     @Override
-    public void writeExternal(@Nonnull Element element) {
-        super.writeExternal(element);
+    public void saveState(@Nonnull CoverageSuiteState state) {
+        super.saveState(state);
         if (contextFilePath != null) {
-            element.setAttribute(CONTEXT_FILE_PATH, contextFilePath);
+            state.options.put(CONTEXT_FILE_PATH, contextFilePath);
         }
     }
 
     @Override
-    public void readExternal(@Nonnull Element element) {
-        super.readExternal(element);
-        String value = element.getAttributeValue(CONTEXT_FILE_PATH);
-        if (value != null) {
-            contextFilePath = value;
-        }
+    public void loadState(@Nonnull CoverageSuiteState state) {
+        super.loadState(state);
+        contextFilePath = state.options.get(CONTEXT_FILE_PATH);
     }
 }
