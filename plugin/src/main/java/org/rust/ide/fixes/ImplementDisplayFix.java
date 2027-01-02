@@ -5,12 +5,13 @@
 
 package org.rust.ide.fixes;
 
-import consulo.language.editor.inspection.FileModifier;
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.inspection.FileModifier;
+import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiFile;
-
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -18,15 +19,13 @@ import org.rust.ide.refactoring.implementMembers.ImplementMembersImpl;
 import org.rust.ide.utils.PsiInsertionPlace;
 import org.rust.lang.core.imports.ImportBridge;
 import org.rust.lang.core.psi.RsImplItem;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.RsTraitItem;
-import org.rust.lang.core.psi.ext.RsElement;
 import org.rust.lang.core.psi.ext.RsStructOrEnumItemElement;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.resolve.KnownItems;
 import org.rust.lang.core.resolve.NameResolution;
 
 import java.util.Objects;
-import consulo.localize.LocalizeValue;
 
 public class ImplementDisplayFix extends RsQuickFixBase<RsStructOrEnumItemElement> {
 
@@ -50,7 +49,7 @@ public class ImplementDisplayFix extends RsQuickFixBase<RsStructOrEnumItemElemen
     }
 
     @Override
-    public void invoke(@Nonnull Project project, @Nullable Editor editor, @Nonnull RsStructOrEnumItemElement element) {
+    public void invoke(Project project, Editor editor, RsStructOrEnumItemElement element) {
         var knownItems = KnownItems.knownItems(element);
         RsTraitItem display = knownItems.getDisplay();
         if (display == null) return;
@@ -92,7 +91,7 @@ public class ImplementDisplayFix extends RsQuickFixBase<RsStructOrEnumItemElemen
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

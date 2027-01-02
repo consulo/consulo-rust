@@ -6,8 +6,10 @@
 package org.rust.ide.intentions.visibility;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -16,19 +18,18 @@ import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
-import org.rust.openapiext.PsiElementExtUtil;
 import org.rust.lang.core.psi.ext.RsElement;
-import org.rust.lang.core.psi.ext.impl.PsiElementUtil;
-import consulo.language.psi.util.PsiTreeUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
 import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.PsiElementUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.openapiext.PsiElementExtUtil;
 
 public abstract class ChangeVisibilityIntention extends RsElementBaseIntentionAction<ChangeVisibilityIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.change.item.visibility"));
-        }
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.change.item.visibility"));
+    }
 
     @Nonnull
     @Override
@@ -54,6 +55,12 @@ public abstract class ChangeVisibilityIntention extends RsElementBaseIntentionAc
         }
     }
 
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        String name = ctx.getElement() instanceof RsNamedElement namedElement ? namedElement.getName() : null;
+        return LocalizeValue.of(RsBundle.message("intention.name.make", name == null ? "" : " `" + name + "`", getVisibility()));
+    }
+
     @Nullable
     @Override
     public Context findApplicableContext(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
@@ -62,16 +69,6 @@ public abstract class ChangeVisibilityIntention extends RsElementBaseIntentionAc
         if (!isValidVisibilityOwner(visibleElement)) return null;
         if (!isValidPlace(visibleElement, element)) return null;
         if (!isApplicable(visibleElement)) return null;
-
-        String name = "";
-        if (visibleElement instanceof RsNamedElement) {
-            String n = ((RsNamedElement) visibleElement).getName();
-            if (n != null) {
-                name = " `" + n + "`";
-            }
-        }
-
-        setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.make", name, getVisibility())));
 
         return new Context(visibleElement);
     }

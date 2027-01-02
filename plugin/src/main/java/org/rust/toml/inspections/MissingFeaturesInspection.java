@@ -5,16 +5,15 @@
 
 package org.rust.toml.inspections;
 
-import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.language.editor.inspection.ProblemHighlightType;
-import consulo.language.editor.inspection.ProblemDescriptor;
-import consulo.language.editor.inspection.ProblemsHolder;
-import consulo.language.editor.inspection.scheme.InspectionManager;
+import consulo.annotation.component.ExtensionImpl;
 import consulo.language.editor.inspection.LocalInspectionTool;
-import consulo.language.editor.inspection.LocalInspectionToolSession;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.inspection.ProblemHighlightType;
+import consulo.language.editor.inspection.scheme.InspectionManager;
+import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -25,16 +24,13 @@ import org.rust.cargo.api.workspace.FeatureState;
 import org.rust.cargo.api.workspace.PackageFeature;
 import org.rust.cargo.api.workspace.PackageOrigin;
 import org.rust.ide.fixes.EnableCargoFeaturesFix;
-import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.lang.core.psi.ext.impl.RsElementExtUtil;
+import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.openapiext.VirtualFileExtUtil;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
-import consulo.annotation.component.ExtensionImpl;
-import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
-import consulo.localize.LocalizeValue;
 
 @ExtensionImpl
 public class MissingFeaturesInspection extends LocalInspectionTool {

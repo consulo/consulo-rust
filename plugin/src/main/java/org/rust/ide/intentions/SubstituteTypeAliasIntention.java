@@ -6,37 +6,73 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.refactoring.inlineTypeAlias.RsInlineTypeAliasProcessor;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.imports.RsImportHelper;
 import org.rust.lang.core.psi.RsPath;
 import org.rust.lang.core.psi.RsTypeAlias;
 import org.rust.lang.core.psi.RsTypeReference;
+import org.rust.lang.core.psi.ext.RsElement;
 import org.rust.lang.core.resolve.ref.RsPathReferenceImpl;
 import org.rust.lang.core.types.BoundElement;
-import org.rust.lang.core.types.Substitution;
 import org.rust.lang.core.types.RsTypesUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.types.Substitution;
+
+import java.util.List;
 
 /** See also {@link RsInlineTypeAliasProcessor} */
 public class SubstituteTypeAliasIntention extends RsElementBaseIntentionAction<SubstituteTypeAliasIntention.Context> {
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.substitute.type.alias"));
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public String getId() {
+        return "rust.SubstituteTypeAliasIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionSubstituteTypeAliasDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionSubstituteTypeAliasBefore(),
+            RustLocalize.intentionSubstituteTypeAliasAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.substitute.type.alias"));
+    }
 
     public static class Context {
         private final RsPath myPath;

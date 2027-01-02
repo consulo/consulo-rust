@@ -6,33 +6,67 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
+import org.rust.lang.core.psi.impl.*;
 import org.rust.lang.core.psi.impl.PsiModificationUtils;
 
 import java.util.List;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class MoveTypeConstraintToWhereClauseIntention extends RsElementBaseIntentionAction<RsTypeParameterList> {
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.move.type.constraint.to.where.clause"));
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public String getId() {
+        return "rust.MoveTypeConstraintToWhereClauseIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionMoveTypeConstraintToWhereClauseDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionMoveTypeConstraintToWhereClauseBefore(),
+            RustLocalize.intentionMoveTypeConstraintToWhereClauseAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.move.type.constraint.to.where.clause"));
+    }
 
     @Nonnull
     @Override

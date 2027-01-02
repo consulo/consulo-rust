@@ -6,36 +6,70 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.ide.refactoring.ExtraxtExpressionUtils;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
-import org.rust.lang.core.types.ty.TyUnit;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.lang.core.types.infer.TypeInference;
+import org.rust.lang.core.types.ty.TyUnit;
 
 import java.util.List;
-import org.rust.lang.core.types.RsTypesUtil;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.ide.refactoring.ExtraxtExpressionUtils;
-import org.rust.lang.core.psi.impl.*;
 
 public class MatchToIfLetIntention extends RsElementBaseIntentionAction<MatchToIfLetIntention.Context> {
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.convert.match.statement.to.if.let"));
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public String getId() {
+        return "rust.MatchToIfLetIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionMatchToIfLetDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionMatchToIfLetBefore(),
+            RustLocalize.intentionMatchToIfLetAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.convert.match.statement.to.if.let"));
+    }
 
     @Nonnull
     @Override

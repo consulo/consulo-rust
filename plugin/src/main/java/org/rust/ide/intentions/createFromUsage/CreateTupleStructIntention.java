@@ -5,23 +5,36 @@
 
 package org.rust.ide.intentions.createFromUsage;
 
-import consulo.navigation.NavigationRunner;
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.navigation.NavigationRunner;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.inspections.lints.RsNamingInspection;
 import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.utils.PsiInsertionPlace;
-import org.rust.lang.core.imports.ImportBridge;
 import org.rust.ide.utils.template.EditorExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
+import org.rust.lang.core.imports.ImportBridge;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.RsMod;
+import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.RsPathUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.ExtensionsUtil;
 import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.lang.core.types.ty.Ty;
 import org.rust.lang.core.types.ty.TyUnknown;
@@ -30,20 +43,47 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsPathUtil;
-import org.rust.lang.core.presentation.TypeRendering;
-import org.rust.lang.core.psi.ext.RsElement;
-import org.rust.lang.core.psi.ext.RsMod;
-import org.rust.lang.core.types.ExtensionsUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class CreateTupleStructIntention extends RsElementBaseIntentionAction<CreateTupleStructIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.create.tuple.struct"));
-        }
+    public String getId() {
+        return "rust.CreateTupleStructIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionCreateTupleStructDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionCreateTupleStructBefore(),
+            RustLocalize.intentionCreateTupleStructAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.create.tuple.struct"));
+    }
 
     public static class Context {
         @Nonnull
@@ -62,6 +102,11 @@ public class CreateTupleStructIntention extends RsElementBaseIntentionAction<Cre
             this.targetMod = targetMod;
             this.place = place;
         }
+    }
+
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        return LocalizeValue.of(RsBundle.message("intention.name.create.tuple.struct", ctx.name));
     }
 
     @Override
@@ -87,7 +132,6 @@ public class CreateTupleStructIntention extends RsElementBaseIntentionAction<Cre
             PsiInsertionPlace place = PsiInsertionPlace.forItemInModBefore(targetMod, functionCall);
             if (place == null) return null;
 
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.tuple.struct", name)));
             return new Context(name, functionCall, targetMod, place);
         }
         return null;
@@ -131,7 +175,7 @@ public class CreateTupleStructIntention extends RsElementBaseIntentionAction<Cre
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 

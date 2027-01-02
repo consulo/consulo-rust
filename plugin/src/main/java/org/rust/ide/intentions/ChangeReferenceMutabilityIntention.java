@@ -6,23 +6,18 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
+import consulo.project.Project;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.RsRefLikeType;
 import org.rust.lang.core.psi.RsTypeReference;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
-import org.rust.lang.core.types.ty.Mutability;
 import org.rust.lang.core.psi.ext.impl.RsRefLikeTypeUtil;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+import org.rust.lang.core.types.ty.Mutability;
 
 public abstract class ChangeReferenceMutabilityIntention extends RsElementBaseIntentionAction<ChangeReferenceMutabilityIntention.Context> {
-
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {

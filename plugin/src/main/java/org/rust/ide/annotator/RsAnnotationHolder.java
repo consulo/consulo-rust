@@ -5,11 +5,11 @@
 
 package org.rust.ide.annotator;
 
-import consulo.language.editor.intention.IntentionAction;
 import consulo.language.editor.annotation.AnnotationBuilder;
 import consulo.language.editor.annotation.AnnotationHolder;
 import consulo.language.editor.annotation.AnnotationSession;
 import consulo.language.editor.annotation.HighlightSeverity;
+import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.psi.PsiElement;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -36,14 +36,14 @@ public class RsAnnotationHolder {
         return myCurrentAnnotationSession;
     }
 
-    public void createErrorAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull IntentionAction... fixes) {
+    public void createErrorAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull LocalQuickFix... fixes) {
         AnnotationBuilder builder = newErrorAnnotation(element, message, fixes);
         if (builder != null) {
             builder.create();
         }
     }
 
-    public void createWeakWarningAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull IntentionAction... fixes) {
+    public void createWeakWarningAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull LocalQuickFix... fixes) {
         AnnotationBuilder builder = newWeakWarningAnnotation(element, message, fixes);
         if (builder != null) {
             builder.create();
@@ -51,17 +51,17 @@ public class RsAnnotationHolder {
     }
 
     @Nullable
-    public AnnotationBuilder newErrorAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull IntentionAction... fixes) {
+    public AnnotationBuilder newErrorAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull LocalQuickFix... fixes) {
         return newAnnotation(element, HighlightSeverity.ERROR, message, fixes);
     }
 
     @Nullable
-    public AnnotationBuilder newWeakWarningAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull IntentionAction... fixes) {
+    public AnnotationBuilder newWeakWarningAnnotation(@Nonnull PsiElement element, @Nullable  String message, @Nonnull LocalQuickFix... fixes) {
         return newAnnotation(element, HighlightSeverity.WEAK_WARNING, message, fixes);
     }
 
     @Nullable
-    public AnnotationBuilder newAnnotation(@Nonnull PsiElement element, @Nonnull HighlightSeverity severity, @Nullable  String message, @Nonnull IntentionAction... fixes) {
+    public AnnotationBuilder newAnnotation(@Nonnull PsiElement element, @Nonnull HighlightSeverity severity, @Nullable  String message, @Nonnull LocalQuickFix... fixes) {
         if (!RsElementUtil.existsAfterExpansion(element, AnnotationSessionEx.currentCrate(myCurrentAnnotationSession))) {
             return null;
         }
@@ -74,7 +74,7 @@ public class RsAnnotationHolder {
             builder = myHolder.newAnnotation(severity, message);
         }
         builder.range(element);
-        for (IntentionAction fix : fixes) {
+        for (LocalQuickFix fix : fixes) {
             builder.withFix(fix);
         }
         return builder;

@@ -5,25 +5,25 @@
 
 package org.rust.ide.fixes;
 
+import consulo.codeEditor.Editor;
+import consulo.language.editor.inspection.EditorQuickFixOnPsiElement;
 import consulo.language.editor.inspection.FileModifier;
 import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.intentions.util.macros.IntentionInMacroUtil;
 import org.rust.lang.core.macros.RsExpandedElementUtil;
-import consulo.localize.LocalizeValue;
 
 /**
  * A base class for implementing quick fixes.
  *
  * @see org.rust.ide.intentions.RsElementBaseIntentionAction
  */
-public abstract class RsQuickFixBase<E extends PsiElement> extends LocalQuickFixAndIntentionActionOnPsiElement
+public abstract class RsQuickFixBase<E extends PsiElement> extends EditorQuickFixOnPsiElement
     implements LocalQuickFix {
 
     public RsQuickFixBase(@Nonnull E element) {
@@ -49,11 +49,11 @@ public abstract class RsQuickFixBase<E extends PsiElement> extends LocalQuickFix
 
     @Override
     public final void invoke(
-        @Nonnull Project project,
-        @Nonnull PsiFile file,
+        Project project,
+        PsiFile file,
         @Nullable Editor editor,
-        @Nonnull PsiElement startElement,
-        @Nonnull PsiElement endElement
+        PsiElement startElement,
+        PsiElement endElement
     ) {
         if (RsExpandedElementUtil.isExpandedFromMacro(startElement)) {
             invokeInsideMacroExpansion(project, editor, file, startElement);
@@ -85,16 +85,11 @@ public abstract class RsQuickFixBase<E extends PsiElement> extends LocalQuickFix
     }
 
     @Override
-    public final boolean isAvailable(@Nonnull Project project, @Nonnull PsiFile file, @Nonnull PsiElement startElement, @Nonnull PsiElement endElement) {
+    public final boolean isAvailable(Project project, PsiFile file, PsiElement startElement, PsiElement endElement) {
         return super.isAvailable(project, file, startElement, endElement);
     }
 
-    @Override
-    public final void invoke(@Nonnull Project project, @Nonnull PsiFile file, @Nonnull PsiElement startElement, @Nonnull PsiElement endElement) {
-        super.invoke(project, file, startElement, endElement);
-    }
-
-    public final boolean isAvailable(@Nonnull Project project, @Nonnull PsiFile file, @Nullable Editor editor, @Nonnull PsiElement startElement, @Nonnull PsiElement endElement) {
+    public final boolean isAvailable(Project project, PsiFile file, @Nullable Editor editor, PsiElement startElement, PsiElement endElement) {
         return super.isAvailable(project, file, startElement, endElement);
     }
 

@@ -5,41 +5,81 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.HighPriorityAction;
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.HighPriorityAction;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
+import org.rust.cargo.api.model.CargoProject;
 import org.rust.cargo.api.model.CargoProjectsUtil;
 import org.rust.cargo.api.workspace.CargoWorkspace;
 import org.rust.cargo.api.workspace.FeatureState;
 import org.rust.cargo.api.workspace.PackageFeature;
 import org.rust.cargo.api.workspace.PackageOrigin;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.RsPsiPattern;
 import org.rust.lang.core.macros.RsExpandedElementUtil;
 import org.rust.lang.core.psi.RsMetaItem;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.core.psi.ext.impl.RsElementExtUtil;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.ext.impl.RsLitExprUtil;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import org.rust.lang.core.psi.ext.impl.RsElementExtUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.cargo.api.model.CargoProject;
-import org.rust.lang.core.psi.ext.impl.RsLitExprUtil;
 
 public class ToggleFeatureIntention extends RsElementBaseIntentionAction<ToggleFeatureIntention.Context> implements HighPriorityAction {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.Rust.ToggleFeatureIntention.family.name"));
-        }
+    public String getId() {
+        return "rust.ToggleFeatureIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionToggleFeatureDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionToggleFeatureBefore(),
+            RustLocalize.intentionToggleFeatureAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.Rust.ToggleFeatureIntention.family.name"));
+    }
 
     @Nonnull
     @Override
@@ -71,6 +111,16 @@ public class ToggleFeatureIntention extends RsElementBaseIntentionAction<ToggleF
         public RsElement getElement() {
             return myElement;
         }
+    }
+
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        return LocalizeValue.of(RsBundle.message(
+            Boolean.TRUE.equals(isCargoFeatureEnabled(ctx.getElement(), ctx.getFeatureName()))
+                ? "intention.Rust.ToggleFeatureIntention.disable"
+                : "intention.Rust.ToggleFeatureIntention.enable",
+            ctx.getFeatureName()
+        ));
     }
 
     @Nullable
@@ -106,14 +156,7 @@ public class ToggleFeatureIntention extends RsElementBaseIntentionAction<ToggleF
         if (context == null) return null;
         String featureName = org.rust.lang.core.psi.ext.impl.RsLitExprUtil.getStringValue(featureMetaItem.getLitExpr());
         if (featureName == null) return null;
-        Boolean isEnabled = isCargoFeatureEnabled(context, featureName);
-        if (isEnabled == null) return null;
-
-        if (isEnabled) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.Rust.ToggleFeatureIntention.disable", featureName)));
-        } else {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.Rust.ToggleFeatureIntention.enable", featureName)));
-        }
+        if (isCargoFeatureEnabled(context, featureName) == null) return null;
 
         return new Context(featureName, context);
     }
@@ -152,7 +195,7 @@ public class ToggleFeatureIntention extends RsElementBaseIntentionAction<ToggleF
     // No intention preview because it doesn't modify any code
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 

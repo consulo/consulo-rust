@@ -6,35 +6,67 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.BinaryOperator;
 import org.rust.lang.core.psi.ext.impl.LogicOp;
-import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
-import org.rust.lang.utils.RsBooleanExpUtils;
 import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
 import org.rust.lang.core.psi.ext.impl.RsBinaryOpUtil;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
 import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.utils.RsBooleanExpUtils;
+
+import java.util.List;
 
 public class DemorgansLawIntention extends RsElementBaseIntentionAction<DemorgansLawIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.DemorgansLawIntention";
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.demorgan.s.law"));
-        }
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    private void setTextForElement(RsBinaryExpr element) {
-        BinaryOperator opType = RsBinaryExprUtil.getOperatorType(element);
-        if (opType == LogicOp.AND) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.demorgan.s.law.replace.with2")));
-        } else if (opType == LogicOp.OR) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.demorgan.s.law.replace.with")));
-        } else {
-            setText(consulo.localize.LocalizeValue.of(""));
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionDemorgansLawDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionDemorgansLawBefore(),
+            RustLocalize.intentionDemorgansLawAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.demorgan.s.law"));
     }
 
     @Override
@@ -53,12 +85,18 @@ public class DemorgansLawIntention extends RsElementBaseIntentionAction<Demorgan
     }
 
     @Override
+    public LocalizeValue getText(Context ctx) {
+        return LocalizeValue.of(RsBundle.message(ctx.binaryOpType == LogicOp.AND
+            ? "intention.name.demorgan.s.law.replace.with2"
+            : "intention.name.demorgan.s.law.replace.with"));
+    }
+
+    @Override
     public Context findApplicableContext(Project project, Editor editor, PsiElement element) {
         RsBinaryExpr binExpr = RsPsiJavaUtil.ancestorStrict(element, RsBinaryExpr.class);
         if (binExpr == null) return null;
         BinaryOperator opType = RsBinaryExprUtil.getOperatorType(binExpr);
         if (opType instanceof LogicOp) {
-            setTextForElement(binExpr);
             return new Context(binExpr, opType);
         }
         return null;

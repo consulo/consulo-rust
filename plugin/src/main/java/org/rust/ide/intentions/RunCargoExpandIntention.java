@@ -5,10 +5,14 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.LowPriorityAction;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.LowPriorityAction;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -17,30 +21,59 @@ import org.rust.cargo.api.workspace.CargoWorkspace;
 import org.rust.cargo.toolchain.CargoCommandLine;
 import org.rust.cargo.toolchain.tools.Cargo;
 import org.rust.ide.intentions.util.macros.InvokeInside;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.ext.RsItemsOwner;
 import org.rust.lang.core.psi.ext.RsMod;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.impl.RsModUtil;
 import org.rust.openapiext.OpenApiUtil;
 
 import java.util.ArrayList;
 import java.util.List;
-import consulo.localize.LocalizeValue;
 
 public class RunCargoExpandIntention extends RsElementBaseIntentionAction<RunCargoExpandIntention.Context> implements LowPriorityAction {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.RunCargoExpandIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionRunCargoExpandDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionRunCargoExpandBefore(),
+            RustLocalize.intentionRunCargoExpandAfter()
+        ));
+    }
 
     private static final String PATH_SEPARATOR = "::";
 
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.show.result.macro.expansion.cargo.expand"));
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.show.result.macro.expansion.cargo.expand"));
+    }
 
     @Nonnull
     @Override

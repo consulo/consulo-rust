@@ -6,9 +6,16 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.ide.fixes.AddRemainingArmsFix;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.match.CheckMatchUtil;
 import org.rust.lang.core.match.Pattern;
 import org.rust.lang.core.psi.RsExpr;
@@ -16,18 +23,47 @@ import org.rust.lang.core.psi.RsMatchBody;
 import org.rust.lang.core.psi.RsMatchExpr;
 
 import java.util.List;
-import consulo.localize.LocalizeValue;
 
 public class AddRemainingArmsIntention extends RsElementBaseIntentionAction<AddRemainingArmsIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.AddRemainingArmsIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(AddRemainingArmsFix.NAME);
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddRemainingArmsDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddRemainingArmsBefore(),
+            RustLocalize.intentionAddRemainingArmsAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(AddRemainingArmsFix.NAME);
+    }
 
     public static class Context {
         public final RsMatchExpr matchExpr;

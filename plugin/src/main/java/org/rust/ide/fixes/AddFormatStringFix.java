@@ -5,22 +5,19 @@
 
 package org.rust.ide.fixes;
 
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.lang.core.psi.RsMacroCall;
 import org.rust.lang.core.psi.impl.RsPsiFactory;
 
-import java.util.List;
 import java.util.stream.Collectors;
-import consulo.localize.LocalizeValue;
 
-public class AddFormatStringFix extends LocalQuickFixAndIntentionActionOnPsiElement {
+public class AddFormatStringFix extends LocalQuickFixOnPsiElement {
     private final int formatStringPosition;
 
     public AddFormatStringFix(@Nonnull RsMacroCall call, int formatStringPosition) {
@@ -40,8 +37,8 @@ public class AddFormatStringFix extends LocalQuickFixAndIntentionActionOnPsiElem
     }
 
     @Override
-    public void invoke(@Nonnull Project project, @Nonnull PsiFile file, @Nullable Editor editor,
-                       @Nonnull PsiElement startElement, @Nonnull PsiElement endElement) {
+    public void invoke(Project project, PsiFile file,
+                       PsiElement startElement, PsiElement endElement) {
         if (!(startElement instanceof RsMacroCall)) return;
         RsMacroCall call = (RsMacroCall) startElement;
         var formatMacroArgument = call.getFormatMacroArgument();

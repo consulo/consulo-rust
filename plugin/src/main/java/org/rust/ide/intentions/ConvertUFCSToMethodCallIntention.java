@@ -6,28 +6,64 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
-
-import java.util.List;
 import org.rust.lang.core.psi.ext.impl.RsSelfParameterUtil;
-import consulo.localize.LocalizeValue;
 import org.rust.lang.core.psi.impl.*;
 
+import java.util.List;
+
 public class ConvertUFCSToMethodCallIntention extends RsElementBaseIntentionAction<ConvertUFCSToMethodCallIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.ConvertUFCSToMethodCallIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.convert.to.method.call"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionConvertUfcsToMethodCallDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionConvertUfcsToMethodCallBefore(),
+            RustLocalize.intentionConvertUfcsToMethodCallAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.convert.to.method.call"));
+    }
 
     public static class Context {
         public final RsCallExpr callExpr;

@@ -478,7 +478,7 @@ public class RsMoveCommonProcessor {
                 PsiFile containingFile = item.getContainingFile();
                 var fix = MakePublicFix.createIfCompatible(item, itemName, false);
                 if (fix != null) {
-                    fix.invoke(project, null, containingFile);
+                    fix.invoke(project, containingFile, item, item);
                 }
             }
         } else if (visibility instanceof RsVisibility.Restricted) {

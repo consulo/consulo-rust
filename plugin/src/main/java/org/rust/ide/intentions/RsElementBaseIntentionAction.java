@@ -5,11 +5,14 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.SingleFixIntentionTool;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.util.lang.ref.SimpleReference;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.experiments.RsExperiments;
@@ -40,7 +43,7 @@ import java.util.List;
  *
  * {@link #findApplicableContext} is executed under a read action, and {@link #invoke(Project, Editor, Object)} under a write action.
  */
-public abstract class RsElementBaseIntentionAction<Ctx> extends BaseElementAtCaretIntentionAction {
+public abstract class RsElementBaseIntentionAction<Ctx> extends SingleFixIntentionTool {
 
     /**
      * Return null if the intention is not applicable, otherwise collect and return
@@ -51,8 +54,55 @@ public abstract class RsElementBaseIntentionAction<Ctx> extends BaseElementAtCar
 
     public abstract void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull Ctx ctx);
 
+    /**
+     * @return the name of the fix for the context
+     */
+    @Nonnull
+    public LocalizeValue getText(@Nonnull Ctx ctx) {
+        return getName();
+    }
+
     @Override
-    public final void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
+    @Nullable
+    protected final LocalizeValue getFixName(@Nonnull IntentionContext context) {
+        OpenApiUtil.checkReadAccessAllowed();
+        if (!IntentionContext.canModify(context.file())) return null;
+        return CaretElements.find(context, element -> getFixName(context, element));
+    }
+
+    @Nullable
+    private LocalizeValue getFixName(@Nonnull IntentionContext context, @Nonnull PsiElement element) {
+        Project project = context.project();
+        Editor editor = context.editor();
+        PsiElement possiblyExpandedElement = findTargetElement(element);
+        if (possiblyExpandedElement == null) return null;
+        if (possiblyExpandedElement == element) {
+            return getFixName(project, editor, element);
+        }
+        SimpleReference<LocalizeValue> name = SimpleReference.create();
+        IntentionInMacroUtil.doActionAvailabilityCheckInsideMacroExpansion(
+            editor,
+            element.getContainingFile(),
+            possiblyExpandedElement,
+            PsiElementExt.getStartOffset(possiblyExpandedElement) + (context.offset() - PsiElementExt.getStartOffset(element)),
+            fakeEditor -> {
+                name.set(getFixName(project, fakeEditor, possiblyExpandedElement));
+                return !name.isNull();
+            }
+        );
+        return name.get();
+    }
+
+    @Nullable
+    private LocalizeValue getFixName(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
+        Ctx ctx = findApplicableContext(project, editor, element);
+        return ctx == null ? null : getText(ctx);
+    }
+
+    @Override
+    protected final void applyFix(@Nonnull IntentionContext context) {
+        PsiElement element = CaretElements.find(context, it -> getFixName(context, it) != null ? it : null);
+        if (element == null) return;
         if (startInWriteAction() && !RsElementUtil.isIntentionPreviewElement(element)) {
             OpenApiUtil.checkWriteAccessAllowed();
         }
@@ -60,9 +110,9 @@ public abstract class RsElementBaseIntentionAction<Ctx> extends BaseElementAtCar
         PsiElement possiblyExpandedElement = findTargetElement(element);
         if (possiblyExpandedElement == null) return;
         if (possiblyExpandedElement != element) {
-            invokeInsideMacroExpansion(project, editor, element.getContainingFile(), possiblyExpandedElement);
+            invokeInsideMacroExpansion(context.project(), context.editor(), element.getContainingFile(), possiblyExpandedElement);
         } else {
-            invokeInner(project, editor, element);
+            invokeInner(context.project(), context.editor(), element);
         }
     }
 
@@ -109,24 +159,6 @@ public abstract class RsElementBaseIntentionAction<Ctx> extends BaseElementAtCar
                 return true;
             }
         );
-    }
-
-    @Override
-    public final boolean isAvailable(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
-        OpenApiUtil.checkReadAccessAllowed();
-        PsiElement possiblyExpandedElement = findTargetElement(element);
-        if (possiblyExpandedElement == null) return false;
-        if (possiblyExpandedElement != element) {
-            return IntentionInMacroUtil.doActionAvailabilityCheckInsideMacroExpansion(
-                editor,
-                element.getContainingFile(),
-                possiblyExpandedElement,
-                PsiElementExt.getStartOffset(possiblyExpandedElement) + (editor.getCaretModel().getOffset() - PsiElementExt.getStartOffset(element)),
-                fakeEditor -> findApplicableContext(project, fakeEditor, possiblyExpandedElement) != null
-            );
-        } else {
-            return findApplicableContext(project, editor, possiblyExpandedElement) != null;
-        }
     }
 
     /**

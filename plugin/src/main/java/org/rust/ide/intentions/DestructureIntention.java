@@ -6,49 +6,85 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.content.scope.SearchScope;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.scope.LocalSearchScope;
-import consulo.content.scope.SearchScope;
 import consulo.language.psi.search.ReferencesSearch;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
-import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.ide.refactoring.ExtraxtExpressionUtils;
-import org.rust.lang.core.imports.ImportBridge;
 import org.rust.ide.utils.template.EditorExt;
 import org.rust.ide.utils.template.RsTemplateBuilder;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
+import org.rust.lang.core.imports.ImportBridge;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.RsMod;
+import org.rust.lang.core.psi.ext.impl.RsFieldsOwnerUtil;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
+import org.rust.lang.core.psi.ext.impl.RsStructItemUtil;
+import org.rust.lang.core.psi.impl.*;
 import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.types.ty.Ty;
 import org.rust.lang.core.types.ty.TyAdt;
 import org.rust.lang.core.types.ty.TyTuple;
-import org.rust.lang.core.types.ty.Ty;
 import org.rust.openapiext.OpenApiUtil;
 import org.rust.openapiext.SmartPointerUtil;
-import org.rust.lang.core.psi.ext.impl.RsFieldsOwnerUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsStructItemUtil;
-import org.rust.lang.core.psi.ext.RsMod;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
 
 public class DestructureIntention extends RsElementBaseIntentionAction<DestructureIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.DestructureIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.use.destructuring.declaration"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionDestructureDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionDestructureBefore(),
+            RustLocalize.intentionDestructureAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.use.destructuring.declaration"));
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {

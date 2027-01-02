@@ -5,22 +5,22 @@
 
 package org.rust.ide.refactoring.implementMembers;
 
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.inspection.EditorQuickFixOnPsiElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
-import org.rust.lang.core.psi.RsImplItem;
 import org.rust.ide.refactoring.implementMembers.ImplementMembersImpl;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.RsImplItem;
 
 /**
  * Adds unimplemented methods and associated types to an impl block
  */
-public class ImplementMembersFix extends LocalQuickFixAndIntentionActionOnPsiElement {
+public class ImplementMembersFix extends EditorQuickFixOnPsiElement {
 
     public ImplementMembersFix(@Nonnull RsImplItem implBody) {
         super(implBody);
@@ -50,11 +50,11 @@ public class ImplementMembersFix extends LocalQuickFixAndIntentionActionOnPsiEle
 
     @Override
     public void invoke(
-        @Nonnull Project project,
-        @Nonnull PsiFile file,
+        Project project,
+        PsiFile file,
         @Nullable Editor editor,
-        @Nonnull PsiElement startElement,
-        @Nonnull PsiElement endElement
+        PsiElement startElement,
+        PsiElement endElement
     ) {
         RsImplItem impl = (RsImplItem) startElement;
         ImplementMembersImpl.generateTraitMembers(impl, editor);

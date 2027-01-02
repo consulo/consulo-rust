@@ -4,21 +4,18 @@
  */
 
 package org.rust.ide.inspections;
-import consulo.language.editor.inspection.SuppressQuickFix;
-
+import consulo.annotation.component.ExtensionImpl;
 import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemDescriptor;
-import consulo.language.editor.inspection.ProblemsHolder;
+import consulo.language.editor.inspection.ProblemHighlightType;
+import consulo.language.editor.inspection.SuppressQuickFix;
 import consulo.language.editor.inspection.scheme.InspectionManager;
-import consulo.language.editor.inspection.LocalInspectionTool;
-import consulo.language.editor.inspection.LocalInspectionToolSession;
-import consulo.project.Project;
-import consulo.virtualFileSystem.VirtualFile;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.project.ProjectPropertiesComponent;
+import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -31,9 +28,6 @@ import org.rust.lang.core.psi.impl.RsFile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import consulo.annotation.component.ExtensionImpl;
-import consulo.project.ProjectPropertiesComponent;
-import consulo.localize.LocalizeValue;
 
 @ExtensionImpl
 public class RsDetachedFileInspection extends RsLocalInspectionTool {
@@ -112,7 +106,7 @@ public class RsDetachedFileInspection extends RsLocalInspectionTool {
         }
 
         @Override
-        public void applyFix(@Nonnull Project project, @Nonnull ProblemDescriptor descriptor) {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
             PsiElement startElement = descriptor.getStartElement();
             if (!(startElement instanceof RsFile)) return;
             RsFile file = (RsFile) startElement;
@@ -120,7 +114,7 @@ public class RsDetachedFileInspection extends RsLocalInspectionTool {
         }
 
         @Override
-        public boolean isAvailable(@Nonnull Project project, @Nonnull PsiElement context) {
+        public boolean isAvailable(Project project, PsiElement context) {
             return true;
         }
 

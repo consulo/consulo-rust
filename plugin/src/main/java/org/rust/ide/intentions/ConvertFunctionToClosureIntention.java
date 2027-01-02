@@ -6,34 +6,70 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.document.util.TextRange;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsExpr;
 import org.rust.lang.core.psi.RsFunction;
 import org.rust.lang.core.psi.RsLetDecl;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.RsValueParameter;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 
 import java.util.List;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
 
 public class ConvertFunctionToClosureIntention extends RsElementBaseIntentionAction<ConvertFunctionToClosureIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.ConvertFunctionToClosureIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.convert.function.to.closure"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionConvertFunctionToClosureDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionConvertFunctionToClosureBefore(),
+            RustLocalize.intentionConvertFunctionToClosureAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.convert.function.to.closure"));
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {

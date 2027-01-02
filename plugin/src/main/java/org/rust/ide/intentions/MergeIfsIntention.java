@@ -6,33 +6,69 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.LogicOp;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
-import org.rust.lang.core.psi.ext.impl.RsBlockUtil;
 import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
+import org.rust.lang.core.psi.ext.impl.RsBlockUtil;
 import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
 import org.rust.lang.core.psi.impl.*;
 
-public class MergeIfsIntention extends RsElementBaseIntentionAction<MergeIfsIntention.Context> {
-    @Nonnull
-    @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.merge.with.nested.if.expression"));
-        }
+import java.util.List;
 
+public class MergeIfsIntention extends RsElementBaseIntentionAction<MergeIfsIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public String getId() {
+        return "rust.MergeIfsIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionMergeIfsDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionMergeIfsBefore(),
+            RustLocalize.intentionMergeIfsAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.merge.with.nested.if.expression"));
+    }
 
     @Nonnull
     @Override

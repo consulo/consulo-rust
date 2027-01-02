@@ -5,29 +5,71 @@
 
 package org.rust.ide.intentions.createFromUsage;
 
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.utils.PsiInsertionPlace;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.impl.*;
 import org.rust.lang.core.psi.ext.impl.RsEnumItemUtil;
 import org.rust.lang.core.psi.ext.impl.RsPathUtil;
-import consulo.localize.LocalizeValue;
 import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
+
+import java.util.List;
 
 public class CreateEnumVariantIntention extends RsElementBaseIntentionAction<CreateEnumVariantIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.create.enum.variant"));
-        }
+    public String getId() {
+        return "rust.CreateEnumVariantIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionCreateEnumVariantDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionCreateEnumVariantBefore(),
+            RustLocalize.intentionCreateEnumVariantAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.create.enum.variant"));
+    }
 
     public static class Context {
         @Nonnull
@@ -49,6 +91,11 @@ public class CreateEnumVariantIntention extends RsElementBaseIntentionAction<Cre
             this.place = place;
             this.commaPlace = commaPlace;
         }
+    }
+
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        return LocalizeValue.of(RsBundle.message("intention.name.create.enum.variant", ctx.name));
     }
 
     @Override
@@ -87,7 +134,6 @@ public class CreateEnumVariantIntention extends RsElementBaseIntentionAction<Cre
         PsiInsertionPlace place = PsiInsertionPlace.before(rbrace);
         if (place == null) return null;
 
-        setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.enum.variant", name)));
         return new Context(path, enumItem, name, place, commaPlace);
     }
 
@@ -124,7 +170,7 @@ public class CreateEnumVariantIntention extends RsElementBaseIntentionAction<Cre
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

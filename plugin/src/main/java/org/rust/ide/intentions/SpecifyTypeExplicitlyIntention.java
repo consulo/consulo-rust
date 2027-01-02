@@ -6,38 +6,76 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
-import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.ide.utils.PsiInsertionPlace;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.imports.RsImportHelper;
 import org.rust.lang.core.imports.TypeReferencesInfo;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
+import org.rust.lang.core.psi.ext.RsQualifiedNamedElement;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.impl.RsBindingModeKind;
 import org.rust.lang.core.psi.ext.impl.RsPatBindingUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.types.consts.Const;
 import org.rust.lang.core.types.consts.CtInferVar;
 import org.rust.lang.core.types.consts.CtUnevaluated;
 import org.rust.lang.core.types.consts.CtUnknown;
+import org.rust.lang.core.types.infer.FoldUtil;
+import org.rust.lang.core.types.infer.TypeFoldable;
+import org.rust.lang.core.types.infer.TypeVisitor;
 import org.rust.lang.core.types.ty.*;
+import org.rust.lang.doc.psi.RsQualifiedName;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import org.rust.lang.core.types.RsTypesUtil;
-import org.rust.lang.core.types.infer.FoldUtil;
-import org.rust.lang.core.types.infer.TypeFoldable;
-import org.rust.lang.core.types.infer.TypeVisitor;
-import org.rust.lang.core.types.consts.Const;
-import org.rust.lang.doc.psi.RsQualifiedName;
-import org.rust.lang.core.psi.ext.RsQualifiedNamedElement;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
 
 public class SpecifyTypeExplicitlyIntention extends RsElementBaseIntentionAction<SpecifyTypeExplicitlyIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.SpecifyTypeExplicitlyIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionSpecifyTypeExplicitlyDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionSpecifyTypeExplicitlyBefore(),
+            RustLocalize.intentionSpecifyTypeExplicitlyAfter()
+        ));
+    }
 
     @SuppressWarnings("unchecked")
     private static <T> boolean containsConstOfClass(@Nonnull TypeFoldable<T> foldable, @Nonnull Class<?>... classes) {
@@ -53,16 +91,11 @@ public class SpecifyTypeExplicitlyIntention extends RsElementBaseIntentionAction
         });
     }
 
-    @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.specify.type.explicitly"));
-        }
-
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.specify.type.explicitly"));
-        }
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.specify.type.explicitly"));
+    }
 
     public static class Context {
         private final Ty myType;

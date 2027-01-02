@@ -5,18 +5,18 @@
 
 package org.rust.ide.utils;
 
-import consulo.language.editor.intention.BaseIntentionAction;
+import consulo.document.util.TextRange;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.file.inject.VirtualFileWindow;
-import consulo.language.psi.PsiElement;
 import consulo.language.file.light.LightVirtualFile;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
 import consulo.virtualFileSystem.VirtualFile;
 import org.rust.cargo.api.model.CargoProjectsUtil;
 import org.rust.lang.core.macros.RsExpandedElementUtil;
 import org.rust.openapiext.OpenApiUtil;
 
 import java.util.List;
-import consulo.language.psi.PsiFile;
-import consulo.document.util.TextRange;
 
 public final class PsiModificationUtil {
     public static final PsiModificationUtil INSTANCE = new PsiModificationUtil();
@@ -51,7 +51,7 @@ public final class PsiModificationUtil {
     public static boolean isWriteableRegardlessMacros(PsiElement element) {
         OpenApiUtil.testAssert(() -> !RsExpandedElementUtil.isExpandedFromMacro(element));
 
-        if (!BaseIntentionAction.canModify(element)) return false;
+        if (!IntentionContext.canModify(element)) return false;
 
         consulo.language.psi.PsiFile containingFile = element.getContainingFile();
         VirtualFile virtualFile = containingFile.getVirtualFile();

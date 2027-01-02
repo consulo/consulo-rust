@@ -6,32 +6,26 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.language.psi.PsiElement;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.actions.macroExpansion.MacroExpansionViewDetails;
+import org.rust.ide.actions.macroExpansion.MacroExpansionViewUtil;
 import org.rust.ide.actions.macroExpansion.RsShowMacroExpansionActions;
-import org.rust.lang.core.macros.MacroExpansionUtil;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.core.macros.MacroExpansionExtUtil;
+import org.rust.lang.core.macros.MacroExpansionUtil;
 import org.rust.lang.core.macros.errors.GetMacroExpansionError;
 import org.rust.lang.core.psi.ext.RsPossibleMacroCall;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.impl.RsPossibleMacroCallKind;
 import org.rust.lang.core.psi.ext.impl.RsPossibleMacroCallUtil;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.stdext.RsResult;
-import org.rust.ide.actions.macroExpansion.MacroExpansionViewUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.macros.MacroExpansionExtUtil;
 
 public abstract class RsShowMacroExpansionIntentionBase extends RsElementBaseIntentionAction<RsPossibleMacroCall> {
 
     protected abstract boolean getExpandRecursively();
-
-    @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
 
     @Nonnull
     @Override

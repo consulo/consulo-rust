@@ -5,15 +5,15 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
 import consulo.dataContext.DataContext;
-import consulo.codeEditor.Editor;
-import consulo.project.Project;
-import consulo.language.psi.PsiElement;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.SingleFixIntentionTool;
+import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import org.rust.ide.refactoring.RsBaseEditorRefactoringAction;
 
-public abstract class RsRefactoringAdaptorIntention extends BaseElementAtCaretIntentionAction {
+public abstract class RsRefactoringAdaptorIntention extends SingleFixIntentionTool {
 
     @Nonnull
     public abstract RsBaseEditorRefactoringAction getRefactoringAction();
@@ -25,14 +25,17 @@ public abstract class RsRefactoringAdaptorIntention extends BaseElementAtCaretIn
     }
 
     @Override
-    public boolean isAvailable(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
-        return getRefactoringAction().isAvailableOnElementInEditorAndFile(element, editor, element.getContainingFile(), DataContext.EMPTY_CONTEXT);
+    @Nullable
+    protected LocalizeValue getFixName(@Nonnull IntentionContext context) {
+        if (!IntentionContext.canModify(context.file())) return null;
+        return CaretElements.find(context, element -> getRefactoringAction()
+            .isAvailableOnElementInEditorAndFile(element, context.editor(), context.file(), DataContext.EMPTY_CONTEXT) ? getName() : null);
     }
 
     @Override
-    public void invoke(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
+    protected void applyFix(@Nonnull IntentionContext context) {
         getRefactoringAction()
             .getHandler(DataContext.EMPTY_CONTEXT)
-            .invoke(project, editor, element.getContainingFile(), DataContext.EMPTY_CONTEXT);
+            .invoke(context.project(), context.editor(), context.file(), DataContext.EMPTY_CONTEXT);
     }
 }

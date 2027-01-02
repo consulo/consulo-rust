@@ -6,31 +6,76 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.document.util.TextRange;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 
 import java.util.ArrayList;
 import java.util.List;
-import consulo.localize.LocalizeValue;
 
 public class JoinWildcardsIntention extends RsElementBaseIntentionAction<List<RsPatWild>> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.replace.successive.with"));
-        }
+    public String getId() {
+        return "rust.JoinWildcardsIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionJoinWildcardsDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionJoinWildcardsBefore(),
+            RustLocalize.intentionJoinWildcardsAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.replace.successive.with"));
+    }
 
     @Nonnull
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {
         return InvokeInside.MACRO_CALL;
+    }
+
+    @Override
+    public LocalizeValue getText(List<RsPatWild> ctx) {
+        return ctx.size() == 1 ? LocalizeValue.of(RsBundle.message("intention.name.replace.with")) : getName();
     }
 
     @Nullable
@@ -71,11 +116,6 @@ public class JoinWildcardsIntention extends RsElementBaseIntentionAction<List<Rs
                     int seqEnd = PsiElementExt.getEndOffset(patWildSeq.get(patWildSeq.size() - 1));
                     TextRange patWildSeqRange = new TextRange(seqStart, seqEnd);
                     if (patWildSeqRange.containsOffset(PsiElementExt.getStartOffset(element))) {
-                        if (patWildSeq.size() == 1) {
-                            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.replace.with")));
-                        } else {
-                            setText(getFamilyName());
-                        }
                         if (!PsiModificationUtil.canReplaceAll(new ArrayList<>(patWildSeq))) return null;
                         return new ArrayList<>(patWildSeq);
                     }

@@ -5,49 +5,44 @@
 
 package org.rust.ide.annotator;
 
-import consulo.language.editor.intention.IntentionAction;
-import consulo.language.editor.inspection.scheme.InspectionManager;
-import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.ProblemHighlightType;
+import consulo.document.util.TextRange;
+import consulo.language.editor.annotation.AnnotationBuilder;
 import consulo.language.editor.annotation.AnnotationHolder;
 import consulo.language.editor.annotation.HighlightSeverity;
-import consulo.document.util.TextRange;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.inspection.ProblemHighlightType;
+import consulo.language.editor.inspection.scheme.InspectionManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.util.lang.SemVer;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
+import org.rust.cargo.api.model.CargoProject;
+import org.rust.cargo.api.model.RustcInfo;
+import org.rust.cargo.api.toolchain.RustcVersion;
 import org.rust.cargo.api.util.ToolchainUtil;
 import org.rust.ide.fixes.*;
-import org.rust.lang.core.names.RsNamesValidator;
+import org.rust.ide.inspections.RsDiagnostic;
 import org.rust.lang.core.CompilerFeature;
-import org.rust.lang.core.macros.MacroExpansion;
+import org.rust.lang.core.names.RsNamesValidator;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
-import org.rust.lang.core.types.ty.Mutability;
-import org.rust.lang.core.types.infer.TypeInference;
-import org.rust.ide.inspections.RsDiagnostic;
+import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.RsBinaryOpUtil;
+import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
+import org.rust.lang.core.psi.ext.impl.RsStructItemUtil;
+import org.rust.lang.core.psi.ext.impl.RsTypeParameterUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.psi.impl.RsLiteralKindUtil;
+import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.stdext.StdextUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.rust.lang.core.psi.impl.RsLiteralKindUtil;
-import org.rust.lang.core.psi.ext.impl.RsStructItemUtil;
-import org.rust.lang.core.psi.ext.impl.RsTypeParameterUtil;
-import org.rust.lang.core.psi.ext.impl.RsBinaryOpUtil;
-import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
-import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
-import org.rust.lang.core.psi.ext.RsElement;
-import consulo.language.editor.annotation.AnnotationBuilder;
-import consulo.language.editor.inspection.ProblemDescriptor;
-import org.rust.cargo.api.model.CargoProject;
-import org.rust.cargo.api.model.RustcInfo;
-import org.rust.cargo.api.toolchain.RustcVersion;
-import org.rust.lang.core.types.RsTypesUtil;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class RsSyntaxErrorsAnnotator extends AnnotatorBase {
     private static final SemVer DEPRECATED_WHERE_CLAUSE_LOCATION_VERSION = ToolchainUtil.parseSemVer("1.61.0");
@@ -722,7 +717,7 @@ public class RsSyntaxErrorsAnnotator extends AnnotatorBase {
         @Nonnull AnnotationHolder holder,
         @Nonnull String message,
         @Nonnull HighlightSeverity severity,
-        @Nullable IntentionAction fix
+        @Nullable LocalQuickFix fix
     ) {
         if (el == null) return;
         consulo.language.editor.annotation.AnnotationBuilder builder = holder.newAnnotation(severity, message).range(el.getTextRange());

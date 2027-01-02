@@ -5,20 +5,18 @@
 
 package org.rust.ide.fixes;
 
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
-import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiNamedElement;
+import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.refactoring.RefactoringFactory;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiNamedElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.lang.core.psi.RsModDeclItem;
 import org.rust.openapiext.NonBlockingUtil;
-import consulo.localize.LocalizeValue;
 
 /**
  * Fix that renames the given element.
@@ -56,7 +54,7 @@ public class RenameFix extends RsQuickFixBase<PsiNamedElement> {
     }
 
     @Override
-    public void invoke(@Nonnull Project project, @Nullable Editor editor, @Nonnull PsiNamedElement element) {
+    public void invoke(Project project, Editor editor, PsiNamedElement element) {
         NonBlockingUtil.nonBlocking(
             project,
             () -> {
@@ -76,13 +74,7 @@ public class RenameFix extends RsQuickFixBase<PsiNamedElement> {
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull ProblemDescriptor previewDescriptor) {
-        return IntentionPreviewInfo.EMPTY;
-    }
-
-    @Nonnull
-    @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

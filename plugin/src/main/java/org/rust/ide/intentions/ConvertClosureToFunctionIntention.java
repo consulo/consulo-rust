@@ -6,40 +6,76 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
 import consulo.document.util.TextRange;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
-import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.ide.utils.PsiModificationUtil;
 import org.rust.ide.utils.template.EditorExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
+import org.rust.lang.core.psi.ext.impl.RsValueParameterUtil;
+import org.rust.lang.core.psi.impl.*;
 import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.types.ty.Ty;
 import org.rust.lang.core.types.ty.TyFunctionBase;
 import org.rust.lang.core.types.ty.TyUnit;
 import org.rust.lang.core.types.ty.TyUnknown;
-import org.rust.lang.core.types.ty.Ty;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsValueParameterUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
 
 public class ConvertClosureToFunctionIntention extends RsElementBaseIntentionAction<ConvertClosureToFunctionIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.ConvertClosureToFunctionIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.convert.closure.to.function"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionConvertClosureToFunctionDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionConvertClosureToFunctionBefore(),
+            RustLocalize.intentionConvertClosureToFunctionAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.convert.closure.to.function"));
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {

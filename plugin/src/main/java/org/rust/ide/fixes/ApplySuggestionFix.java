@@ -5,23 +5,22 @@
 
 package org.rust.ide.fixes;
 
-import org.rust.lang.core.psi.ext.impl.RsElementUtil;
-import consulo.language.editor.inspection.FileModifier.SafeFieldForPreview;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.document.Document;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.document.Document;
 import consulo.document.util.TextRange;
+import consulo.language.editor.inspection.EditorQuickFixOnPsiElement;
+import consulo.language.editor.inspection.FileModifier.SafeFieldForPreview;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.cargo.api.toolchain.RustcMessage;
-import org.rust.lang.core.psi.ext.RsElement;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 
-public class ApplySuggestionFix extends LocalQuickFixAndIntentionActionOnPsiElement {
+public class ApplySuggestionFix extends EditorQuickFixOnPsiElement {
     private final String myMessage;
     private final String myReplacement;
     private final RustcMessage.Applicability myApplicability;
@@ -66,11 +65,11 @@ public class ApplySuggestionFix extends LocalQuickFixAndIntentionActionOnPsiElem
 
     @Override
     public void invoke(
-        @Nonnull Project project,
-        @Nonnull PsiFile file,
+        Project project,
+        PsiFile file,
         @Nullable Editor editor,
-        @Nonnull PsiElement startElement,
-        @Nonnull PsiElement endElement
+        PsiElement startElement,
+        PsiElement endElement
     ) {
         Document document = editor != null ? editor.getDocument() : file.getViewProvider().getDocument();
         if (document == null) return;

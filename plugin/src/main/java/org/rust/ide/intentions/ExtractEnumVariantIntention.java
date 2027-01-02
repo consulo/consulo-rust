@@ -5,21 +5,59 @@
 
 package org.rust.ide.intentions;
 
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.localize.LocalizeValue;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.refactoring.RsBaseEditorRefactoringAction;
 import org.rust.ide.refactoring.extractEnumVariant.RsExtractEnumVariantAction;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
+
+import java.util.List;
 
 public class ExtractEnumVariantIntention extends RsRefactoringAdaptorIntention {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.ExtractEnumVariantIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.extract.enum.variant"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionExtractEnumVariantDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionExtractEnumVariantBefore(),
+            RustLocalize.intentionExtractEnumVariantAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.extract.enum.variant"));
+    }
 
     @Override
     public RsBaseEditorRefactoringAction getRefactoringAction() {

@@ -4,8 +4,11 @@
  */
 package org.rust.ide.intentions.addFmtStringArgument;
 
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.localize.LocalizeValue;
@@ -17,6 +20,8 @@ import jakarta.annotation.Nullable;
 import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.intentions.util.macros.IntentionInMacroUtil;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.macros.MacroExpansionContextUtil;
 import org.rust.lang.core.psi.MacroBraces;
 import org.rust.lang.core.psi.RsElementTypes;
@@ -44,13 +49,42 @@ import java.util.regex.Pattern;
 public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<AddFmtStringArgumentIntention.Context> {
     @Override
     @Nonnull
-    public LocalizeValue getText() {
-        return RustLocalize.intentionNameAddFormatStringArgument();
+    public String getId() {
+        return "rust.AddFmtStringArgumentIntention";
     }
 
+    @Override
     @Nonnull
-    public LocalizeValue getFamilyName() {
-        return getText();
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddFmtStringArgumentDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddFmtStringArgumentBefore(),
+            RustLocalize.intentionAddFmtStringArgumentAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return RustLocalize.intentionNameAddFormatStringArgument();
     }
 
     @Override
@@ -209,7 +243,7 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
             newArgs.toArray(new String[0])
         );
 
-        OpenApiUtil.runWriteCommandAction(project, getText(), () -> {
+        OpenApiUtil.runWriteCommandAction(project, getName(), () -> {
             IntentionInMacroUtil.finishActionInMacroExpansionCopy(editor);
             RsMacroCall inserted = (RsMacroCall) macroCall.replace(newMacroCall);
             EditorExt.moveCaretToOffset(editor, inserted, editor.getCaretModel().getOffset() + newPlaceholder.length());
@@ -218,7 +252,7 @@ public class AddFmtStringArgumentIntention extends RsElementBaseIntentionAction<
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 

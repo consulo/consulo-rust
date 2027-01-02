@@ -5,32 +5,39 @@
 
 package org.rust.ide.fixes;
 
-import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFileFactory;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
-import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.lang.RsFileType;
 import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.impl.ArithmeticOp;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.ArithmeticOp;
+import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
-import consulo.localize.LocalizeValue;
 
-public class AddTurbofishFix extends RsElementBaseIntentionAction<AddTurbofishFix.Context> {
+public class AddTurbofishFix implements LocalQuickFix {
 
     private static final String TURBOFISH = "::";
 
     @Override
-    public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull Context ctx) {
+    public boolean isAvailable(@Nonnull ProblemDescriptor descriptor) {
+        return findContext(descriptor) != null;
+    }
+
+    @Override
+    public void applyFix(@Nonnull Project project, @Nonnull ProblemDescriptor descriptor) {
+        Context ctx = findContext(descriptor);
+        if (ctx == null) return;
         RsBinaryExpr matchExpr = ctx.myMatchExpr;
         int insertion = ctx.myOffset;
         String expression = matchExpr.getText();
@@ -53,13 +60,8 @@ public class AddTurbofishFix extends RsElementBaseIntentionAction<AddTurbofishFi
 
     @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.add.turbofish.operator"));
-    }
-
-    @Nonnull
-        public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.add.turbofish.operator"));
     }
 
     @Nullable
@@ -79,11 +81,12 @@ public class AddTurbofishFix extends RsElementBaseIntentionAction<AddTurbofishFi
     }
 
     @Nullable
-    @Override
-    public Context findApplicableContext(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
+    private Context findContext(@Nonnull ProblemDescriptor descriptor) {
+        PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
+        if (element == null) return null;
         RsBinaryExpr m = resolveMatchExpression(element);
         if (m == null) return null;
-        return guessContext(project, m);
+        return guessContext(descriptor.getProject(), m);
     }
 
     @Nullable

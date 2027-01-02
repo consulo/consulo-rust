@@ -5,7 +5,6 @@
 
 package org.rust.ide.inspections;
 
-import consulo.language.editor.intention.IntentionAction;
 import consulo.language.editor.inspection.scheme.InspectionManager;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.ProblemDescriptor;
@@ -46,7 +45,6 @@ import static consulo.util.lang.StringUtil.pluralize;
 import org.rust.openapiext.PsiElementExtUtil;
 import org.rust.lang.core.presentation.TypeRendering;
 import consulo.language.editor.annotation.AnnotationBuilder;
-import org.rust.lang.core.crate.Crate;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
 import org.rust.lang.core.types.infer.FoldUtil;
 import org.rust.lang.core.psi.ext.impl.*;
@@ -768,9 +766,9 @@ public abstract class RsDiagnostic {
         for (QuickFixWithRange fixWithRange : prepared.getFixes()) {
             LocalQuickFix fix = fixWithRange.getFix();
             TextRange range = fixWithRange.getAvailabilityRange();
-            if (fix instanceof IntentionAction) {
+            if (fix instanceof LocalQuickFix) {
                 consulo.language.editor.annotation.AnnotationBuilder.FixBuilder fixBuilder =
-                    annotationBuilder.newFix((IntentionAction) fix);
+                    annotationBuilder.newFix((LocalQuickFix) fix);
                 if (range != null) {
                     fixBuilder.range(range);
                 }

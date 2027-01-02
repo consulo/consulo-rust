@@ -5,28 +5,29 @@
 
 package org.rust.ide.intentions;
 
+import consulo.language.ast.IElementType;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.lang.core.psi.RsElementTypes;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.core.psi.RsTokenType;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 
 import java.util.Iterator;
 import java.util.List;
-import org.rust.lang.core.psi.RsTokenType;
-import consulo.language.ast.IElementType;
-import consulo.localize.LocalizeValue;
 
 public abstract class ListIntentionBase<TList extends RsElement, TElement extends RsElement>
     extends RsElementBaseIntentionAction<TList> {
 
     private final Class<TList> myListClass;
     private final Class<TElement> myElementClass;
+    private final LocalizeValue myName;
 
     public ListIntentionBase(
         @Nonnull Class<TList> listClass,
@@ -35,13 +36,14 @@ public abstract class ListIntentionBase<TList extends RsElement, TElement extend
     ) {
         myListClass = listClass;
         myElementClass = elementClass;
-        setText(consulo.localize.LocalizeValue.of(intentionText));
+        myName = LocalizeValue.of(intentionText);
     }
 
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    public LocalizeValue getName() {
+        return myName;
+    }
 
     @Nonnull
     @Override

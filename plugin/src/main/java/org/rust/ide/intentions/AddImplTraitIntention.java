@@ -5,49 +5,84 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.CodeInsightUtilCore;
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
-import consulo.language.editor.template.macro.MacroCallNode;
-import consulo.language.editor.template.macro.CompleteMacro;
 import consulo.application.ApplicationManager;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.CodeInsightUtilCore;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
+import consulo.language.editor.template.macro.CompleteMacro;
+import consulo.language.editor.template.macro.MacroCallNode;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPsiElementPointer;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.fixes.AddGenericArguments;
 import org.rust.ide.refactoring.implementMembers.ImplementMembersImpl;
 import org.rust.ide.utils.PsiInsertionPlace;
 import org.rust.ide.utils.template.EditorExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.RsTraitRefUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.BoundElement;
 import org.rust.openapiext.OpenApiUtil;
+import org.rust.openapiext.SmartPointerUtil;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsTraitRefUtil;
-
-import org.rust.lang.core.psi.ext.RsElement;
-import org.rust.lang.core.types.BoundElement;
-import consulo.localize.LocalizeValue;
-import org.rust.openapiext.SmartPointerUtil;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class AddImplTraitIntention extends RsElementBaseIntentionAction<AddImplTraitIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.AddImplTraitIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.implement.trait"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddImplTraitDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddImplTraitBefore(),
+            RustLocalize.intentionAddImplTraitAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.implement.trait"));
+    }
 
     public static class Context {
         public final RsStructOrEnumItemElement type;
@@ -177,7 +212,7 @@ public class AddImplTraitIntention extends RsElementBaseIntentionAction<AddImplT
 
     // No intention preview because user has to choose trait manually
     @Override
-    public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

@@ -5,16 +5,21 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.refactoring.introduceVariable.IntroduceVariableImpl;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsBlock;
 import org.rust.lang.core.psi.RsExpr;
 import org.rust.lang.core.psi.RsExprStmt;
@@ -25,14 +30,47 @@ import org.rust.lang.core.psi.RsRetExpr;
 import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.lang.core.types.ty.TyUnit;
 
+import java.util.List;
+
 public class IntroduceLocalVariableIntention extends RsElementBaseIntentionAction<RsExpr> {
     @Override
-    public LocalizeValue getText() {
-        return RustLocalize.intentionNameIntroduceLocalVariable();
+    @Nonnull
+    public String getId() {
+        return "rust.IntroduceLocalVariableIntention";
     }
 
-    public LocalizeValue getFamilyName() {
-        return getText();
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionIntroduceLocalVariableDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionIntroduceLocalVariableBefore(),
+            RustLocalize.intentionIntroduceLocalVariableAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return RustLocalize.intentionNameIntroduceLocalVariable();
     }
 
     @Override
@@ -66,7 +104,7 @@ public class IntroduceLocalVariableIntention extends RsElementBaseIntentionActio
     }
 
     @Override
-    public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

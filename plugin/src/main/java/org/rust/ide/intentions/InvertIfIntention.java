@@ -6,20 +6,34 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.RsFunctionOrLambda;
+import org.rust.lang.core.psi.ext.RsLooplikeExpr;
+import org.rust.lang.core.psi.ext.impl.BinaryOperator;
+import org.rust.lang.core.psi.ext.impl.LogicOp;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.types.infer.TypeInference;
 import org.rust.lang.core.types.ty.TyNever;
 import org.rust.lang.core.types.ty.TyUnit;
-import org.rust.lang.core.types.infer.TypeInference;
 import org.rust.lang.utils.NegateUtil;
 import org.rust.lang.utils.RsBooleanExpUtils;
 
@@ -27,27 +41,47 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.rust.lang.core.types.RsTypesUtil;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import org.rust.lang.core.psi.ext.RsFunctionOrLambda;
-import org.rust.lang.core.psi.ext.RsLooplikeExpr;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.ext.impl.BinaryOperator;
-import org.rust.lang.core.psi.ext.impl.LogicOp;
-import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
-import org.rust.lang.core.psi.impl.*;
 
 public class InvertIfIntention extends RsElementBaseIntentionAction<InvertIfIntention.Context> {
-    @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
-
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.invert.if.condition"));
-        }
+    @Nonnull
+    public String getId() {
+        return "rust.InvertIfIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionInvertIfDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionInvertIfBefore(),
+            RustLocalize.intentionInvertIfAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.invert.if.condition"));
+    }
 
     @Nonnull
     @Override

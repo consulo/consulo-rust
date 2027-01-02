@@ -6,31 +6,73 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
-import org.rust.lang.core.psi.ext.impl.RsBlockUtil;
 import org.rust.lang.core.psi.ext.impl.RsBlockExprUtil;
-import org.rust.lang.core.types.ty.TyUnit;
-import org.rust.lang.core.types.infer.TypeInference;
-import org.rust.openapiext.ui.EditorExt;
-import org.rust.lang.core.psi.ext.impl.RsStmtUtil;
-import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.psi.ext.impl.RsBlockUtil;
 import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.ext.impl.RsStmtUtil;
 import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.RsTypesUtil;
+import org.rust.lang.core.types.infer.TypeInference;
+import org.rust.lang.core.types.ty.TyUnit;
+import org.rust.openapiext.ui.EditorExt;
+
+import java.util.List;
 
 public class UnwrapSingleExprIntention extends RsElementBaseIntentionAction<UnwrapSingleExprIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.remove.braces.from.single.expression"));
-        }
+    public String getId() {
+        return "rust.UnwrapSingleExprIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionUnwrapSingleExprDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionUnwrapSingleExprBefore(),
+            RustLocalize.intentionUnwrapSingleExprAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.remove.braces.from.single.expression"));
+    }
 
     @Nonnull
     @Override
@@ -58,6 +100,14 @@ public class UnwrapSingleExprIntention extends RsElementBaseIntentionAction<Unwr
         }
     }
 
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        RsExprStmt statement = (RsExprStmt) RsBlockUtil.singleStmt(ctx.getBlockExpr().getBlock());
+        return statement == null || RsStmtUtil.isTailStmt(statement)
+            ? getName()
+            : LocalizeValue.of(RsBundle.message("intention.name.remove.braces.from.single.expression.statement"));
+    }
+
     @Nullable
     @Override
     public Context findApplicableContext(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
@@ -71,11 +121,7 @@ public class UnwrapSingleExprIntention extends RsElementBaseIntentionAction<Unwr
         if (singleStatement == null) return null;
         if (!PsiModificationUtil.canReplace(blockExpr)) return null;
 
-        if (RsStmtUtil.isTailStmt(singleStatement)) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.remove.braces.from.single.expression")));
-            return new Context(blockExpr, singleStatement.getExpr());
-        } else if (RsTypesUtil.getType(singleStatement.getExpr()) instanceof TyUnit) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.remove.braces.from.single.expression.statement")));
+        if (RsStmtUtil.isTailStmt(singleStatement) || RsTypesUtil.getType(singleStatement.getExpr()) instanceof TyUnit) {
             return new Context(blockExpr, singleStatement.getExpr());
         }
         return null;

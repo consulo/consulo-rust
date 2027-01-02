@@ -5,29 +5,65 @@
 
 package org.rust.ide.intentions;
 
-import consulo.language.editor.intention.LowPriorityAction;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.LowPriorityAction;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.actions.ShareInPlaygroundAction;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.impl.RsFile;
-import consulo.localize.LocalizeValue;
+
+import java.util.List;
 
 public class ShareInPlaygroundIntention extends RsElementBaseIntentionAction<ShareInPlaygroundAction.Context> implements LowPriorityAction {
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return getFamilyName();
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("action.Rust.ShareInPlayground.text"));
-        }
+    public String getId() {
+        return "rust.ShareInPlaygroundIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionShareInPlaygroundDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionShareInPlaygroundBefore(),
+            RustLocalize.intentionShareInPlaygroundAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("action.Rust.ShareInPlayground.text"));
+    }
 
     @Nonnull
     @Override

@@ -5,20 +5,20 @@
 
 package org.rust.ide.fixes;
 
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.editor.inspection.EditorQuickFixOnPsiElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.lang.core.psi.RsFunction;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 
-public class AddMainFnFix extends LocalQuickFixAndIntentionActionOnPsiElement {
+public class AddMainFnFix extends EditorQuickFixOnPsiElement {
 
     public AddMainFnFix(@Nonnull PsiElement file) {
         super(file);
@@ -36,8 +36,8 @@ public class AddMainFnFix extends LocalQuickFixAndIntentionActionOnPsiElement {
     }
 
     @Override
-    public void invoke(@Nonnull Project project, @Nonnull PsiFile file, @Nullable Editor editor,
-                       @Nonnull PsiElement startElement, @Nonnull PsiElement endElement) {
+    public void invoke(Project project, PsiFile file, @Nullable Editor editor,
+                       PsiElement startElement, PsiElement endElement) {
         RsFunction function = (RsFunction) file.add(new RsPsiFactory(project).createFunction("fn main() { }"));
         var block = RsFunctionUtil.getBlock(function);
         if (block == null) return;

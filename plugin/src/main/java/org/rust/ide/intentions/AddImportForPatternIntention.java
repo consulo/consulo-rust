@@ -6,28 +6,72 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.inspections.imports.AutoImportFixFactory;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsMatchArm;
 import org.rust.lang.core.psi.RsPatBinding;
 import org.rust.lang.core.psi.RsPatIdent;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
-import consulo.language.psi.util.PsiTreeUtil;
-import consulo.localize.LocalizeValue;
+
+import java.util.List;
 
 public class AddImportForPatternIntention extends RsElementBaseIntentionAction<AddImportForPatternIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.AddImportForPatternIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.import"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.add.import.for.path.in.pattern"));
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddImportForPatternDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddImportForPatternBefore(),
+            RustLocalize.intentionAddImportForPatternAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getText(@Nonnull Context ctx) {
+        return LocalizeValue.of(RsBundle.message("intention.name.import"));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.add.import.for.path.in.pattern"));
+    }
 
     @Override
     public boolean startInWriteAction() {

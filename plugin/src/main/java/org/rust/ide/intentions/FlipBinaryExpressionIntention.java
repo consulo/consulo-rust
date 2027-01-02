@@ -6,31 +6,67 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
-import consulo.language.psi.PsiElement;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsBinaryExpr;
 import org.rust.lang.core.psi.RsElementTypes;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
+import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
 
 import java.util.List;
-import org.rust.lang.core.psi.ext.impl.RsBinaryExprUtil;
-import consulo.localize.LocalizeValue;
 
 public class FlipBinaryExpressionIntention extends RsElementBaseIntentionAction<RsBinaryExpr> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.FlipBinaryExpressionIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.flip.binary.expression"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionFlipBinaryExpressionDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionFlipBinaryExpressionBefore(),
+            RustLocalize.intentionFlipBinaryExpressionAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.flip.binary.expression"));
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {
@@ -52,25 +88,30 @@ public class FlipBinaryExpressionIntention extends RsElementBaseIntentionAction<
     );
 
     @Override
+    public LocalizeValue getText(RsBinaryExpr ctx) {
+        PsiElement op = RsBinaryExprUtil.getOperator(ctx);
+        String opText = op.getText();
+        IElementType opType = RsPsiJavaUtil.elementType(op);
+        if (COMMUNICATIVE_OPERATORS.contains(opType)) {
+            return LocalizeValue.of(RsBundle.message("intention.name.flip", opText));
+        }
+        if (CHANGE_SEMANTICS_OPERATORS.contains(opType)) {
+            return LocalizeValue.of(RsBundle.message("intention.name.flip.changes.semantics", opText));
+        }
+        return LocalizeValue.of(RsBundle.message("intention.name.flip.to", opText, flippedOp(opText)));
+    }
+
+    @Override
     public RsBinaryExpr findApplicableContext(Project project, Editor editor, PsiElement element) {
         RsBinaryExpr binaryExpr = RsPsiJavaUtil.ancestorStrict(element, RsBinaryExpr.class);
         if (binaryExpr == null) return null;
         if (element.getParent() != binaryExpr.getBinaryOp()) return null;
         if (binaryExpr.getRight() == null) return null;
         if (!PsiModificationUtil.canReplace(binaryExpr)) return null;
-        PsiElement op = RsBinaryExprUtil.getOperator(binaryExpr);
-        String opText = op.getText();
-        IElementType opType = RsPsiJavaUtil.elementType(op);
-
-        if (COMMUNICATIVE_OPERATORS.contains(opType)) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.flip", opText)));
-        } else if (CHANGE_SEMANTICS_OPERATORS.contains(opType)) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.flip.changes.semantics", opText)));
-        } else if (COMPARISON_OPERATORS.contains(opType)) {
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.flip.to", opText, flippedOp(opText))));
-        } else {
-            return null;
-        }
+        IElementType opType = RsPsiJavaUtil.elementType(RsBinaryExprUtil.getOperator(binaryExpr));
+        if (!COMMUNICATIVE_OPERATORS.contains(opType)
+            && !CHANGE_SEMANTICS_OPERATORS.contains(opType)
+            && !COMPARISON_OPERATORS.contains(opType)) return null;
         return binaryExpr;
     }
 

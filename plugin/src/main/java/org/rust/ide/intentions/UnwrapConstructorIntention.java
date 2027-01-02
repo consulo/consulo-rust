@@ -6,26 +6,66 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.utils.PsiModificationUtil;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsCallExpr;
 import org.rust.lang.core.psi.RsExpr;
 import org.rust.lang.core.psi.RsPathExpr;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 import org.rust.lang.core.psi.ext.RsFieldsOwner;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
 
 import java.util.List;
-import consulo.localize.LocalizeValue;
 
 public class UnwrapConstructorIntention extends RsElementBaseIntentionAction<UnwrapConstructorIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.unwrap.enum.or.tuple.struct.constructor.from.expression"));
-        }
+    public String getId() {
+        return "rust.UnwrapConstructorIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionUnwrapConstructorDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionUnwrapConstructorBefore(),
+            RustLocalize.intentionUnwrapConstructorAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.unwrap.enum.or.tuple.struct.constructor.from.expression"));
+    }
 
     public static class Context {
         private final RsCallExpr myCall;
@@ -47,6 +87,11 @@ public class UnwrapConstructorIntention extends RsElementBaseIntentionAction<Unw
         }
     }
 
+    @Override
+    public LocalizeValue getText(Context ctx) {
+        return LocalizeValue.of(RsBundle.message("intention.name.unwrap.from.expression", ctx.getCall().getExpr().getText()));
+    }
+
     @Nullable
     @Override
     public Context findApplicableContext(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
@@ -63,8 +108,6 @@ public class UnwrapConstructorIntention extends RsElementBaseIntentionAction<Unw
         if (!(resolved instanceof RsFieldsOwner)) return null;
 
         if (!PsiModificationUtil.canReplace(call)) return null;
-
-        setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.unwrap.from.expression", pathExpr.getText())));
 
         return new Context(call, argument);
     }

@@ -5,12 +5,16 @@
 
 package org.rust.ide.intentions.createFromUsage;
 
-import consulo.navigation.NavigationRunner;
-import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
+import consulo.localize.LocalizeValue;
+import consulo.navigation.NavigationRunner;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
@@ -18,33 +22,69 @@ import org.rust.cargo.api.workspace.PackageOrigin;
 import org.rust.ide.intentions.RsElementBaseIntentionAction;
 import org.rust.ide.utils.GenericConstraints;
 import org.rust.ide.utils.PsiInsertionPlace;
-import org.rust.lang.core.imports.ImportBridge;
 import org.rust.ide.utils.template.EditorExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
+import org.rust.lang.core.imports.ImportBridge;
+import org.rust.lang.core.presentation.TypeRendering;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
+import org.rust.lang.core.psi.ext.RsElement;
+import org.rust.lang.core.psi.ext.RsMod;
+import org.rust.lang.core.psi.ext.impl.*;
+import org.rust.lang.core.psi.ext.impl.RsFieldLookupUtil;
+import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
+import org.rust.lang.core.psi.ext.impl.RsMethodCallUtil;
+import org.rust.lang.core.psi.ext.impl.RsPathUtil;
+import org.rust.lang.core.psi.impl.*;
+import org.rust.lang.core.types.ExtensionsUtil;
 import org.rust.lang.core.types.RsTypesUtil;
 import org.rust.lang.core.types.ty.*;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.rust.lang.core.psi.ext.impl.RsFieldLookupUtil;
-import org.rust.lang.core.psi.ext.impl.RsFunctionUtil;
-import org.rust.lang.core.psi.ext.impl.RsPathUtil;
-import org.rust.lang.core.psi.ext.impl.RsMethodCallUtil;
-import org.rust.lang.core.presentation.TypeRendering;
-import org.rust.lang.core.psi.ext.RsElement;
-import org.rust.lang.core.psi.ext.RsMod;
-import org.rust.lang.core.types.ExtensionsUtil;
-import consulo.localize.LocalizeValue;
-import org.rust.lang.core.psi.impl.*;
-import org.rust.lang.core.psi.ext.impl.*;
 
 public class CreateFunctionIntention extends RsElementBaseIntentionAction<CreateFunctionIntention.Context> {
+    @Override
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.create.function"));
-        }
+    public String getId() {
+        return "rust.CreateFunctionIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionCreateFunctionDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionCreateFunctionBefore(),
+            RustLocalize.intentionCreateFunctionAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.create.function"));
+    }
 
     public interface Context {
         @Nonnull
@@ -58,6 +98,9 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
 
         @Nonnull
         RsValueArgumentList getArguments();
+
+        @Nonnull
+        LocalizeValue getText();
 
         @Nonnull
         ReturnType getReturnType();
@@ -79,13 +122,22 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
         private final FunctionInsertionPlace place;
         @Nonnull
         private final RsMod module;
+        @Nonnull
+        private final LocalizeValue text;
 
         public FunctionContext(@Nonnull RsCallExpr callElement, @Nonnull String name,
-                               @Nonnull FunctionInsertionPlace place, @Nonnull RsMod module) {
+                               @Nonnull FunctionInsertionPlace place, @Nonnull RsMod module, @Nonnull LocalizeValue text) {
             this.callElement = callElement;
             this.name = name;
             this.place = place;
             this.module = module;
+            this.text = text;
+        }
+
+        @Override
+        @Nonnull
+        public LocalizeValue getText() {
+            return text;
         }
 
         @Override
@@ -166,6 +218,12 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
             } else {
                 this.async = false;
             }
+        }
+
+        @Override
+        @Nonnull
+        public LocalizeValue getText() {
+            return LocalizeValue.of(RsBundle.message("intention.name.create.method", name));
         }
 
         @Override
@@ -293,6 +351,11 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
     }
 
     @Override
+    public LocalizeValue getText(Context ctx) {
+        return ctx.getText();
+    }
+
+    @Override
     @Nullable
     public Context findApplicableContext(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiElement element) {
         RsPath path = RsElementUtil.contextStrict(element, RsPath.class);
@@ -310,8 +373,8 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
                 PsiInsertionPlace insertPlace = PsiInsertionPlace.forItemInModAfter((RsMod) target, functionCall);
                 if (insertPlace == null) return null;
                 InPlace place = new InPlace(insertPlace);
-                setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.function", name)));
-                return new FunctionContext(functionCall, name, place, (RsMod) target);
+                return new FunctionContext(functionCall, name, place, (RsMod) target,
+                    LocalizeValue.of(RsBundle.message("intention.name.create.function", name)));
             }
             if (target instanceof RsStructOrEnumItemElement) {
                 RsStructOrEnumItemElement structOrEnum = (RsStructOrEnumItemElement) target;
@@ -320,15 +383,15 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
                 String targetName = structOrEnum.getName();
                 if (targetName == null) return null;
                 InNewImplIn place = new InNewImplIn(insertPlace, targetName, structOrEnum);
-                setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.associated.function", targetName, name)));
-                return new FunctionContext(functionCall, name, place, RsElementUtil.getContainingMod((RsElement) structOrEnum));
+                return new FunctionContext(functionCall, name, place, RsElementUtil.getContainingMod((RsElement) structOrEnum),
+                    LocalizeValue.of(RsBundle.message("intention.name.create.associated.function", targetName, name)));
             }
             if (target instanceof RsImplItem) {
                 PsiInsertionPlace insertPlace = PsiInsertionPlace.forTraitOrImplMember((RsImplItem) target);
                 if (insertPlace == null) return null;
                 InPlace place = new InPlace(insertPlace);
-                setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.associated.function.self", name)));
-                return new FunctionContext(functionCall, name, place, RsElementUtil.getContainingMod((RsElement) target));
+                return new FunctionContext(functionCall, name, place, RsElementUtil.getContainingMod((RsElement) target),
+                    LocalizeValue.of(RsBundle.message("intention.name.create.associated.function.self", name)));
             }
             return null;
         }
@@ -369,7 +432,6 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
                 place = new InNewImplIn(insertPlace, itemName, adtType.getItem());
             }
 
-            setText(consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.create.method", name)));
             return new MethodContext(methodCall, name, place, adtType.getItem());
         }
         return null;
@@ -503,7 +565,7 @@ public class CreateFunctionIntention extends RsElementBaseIntentionAction<Create
 
     @Nonnull
     @Override
-    public IntentionPreviewInfo generatePreview(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
+    protected IntentionPreviewInfo generatePreview(@Nonnull IntentionContext previewContext) {
         return IntentionPreviewInfo.EMPTY;
     }
 }

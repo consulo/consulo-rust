@@ -5,35 +5,27 @@
 
 package org.rust.ide.inspections;
 
+import consulo.document.util.TextRange;
+import consulo.language.ast.IElementType;
 import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.inspection.scheme.InspectionManager;
-import consulo.language.editor.inspection.LocalInspectionTool;
-import consulo.language.editor.inspection.LocalInspectionToolSession;
-import consulo.project.Project;
-import consulo.document.util.TextRange;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.project.Project;
+import consulo.util.lang.Pair;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.ide.fixes.RsQuickFixBase;
 import org.rust.lang.core.macros.RsExpandedElementUtil;
-import org.rust.lang.core.macros.RangeMap;
-import org.rust.lang.core.psi.impl.RsFile;
-import org.rust.lang.core.psi.RsVisitor;
+import org.rust.lang.core.psi.RsMacroCall;
+import org.rust.lang.core.psi.ext.RsPossibleMacroCall;
 import org.rust.lang.core.psi.ext.impl.PsiElementExt;
-import org.rust.lang.core.psi.ext.RsElement;
-import consulo.util.lang.Pair;
 
 import java.util.ArrayList;
 import java.util.List;
-import consulo.language.ast.IElementType;
-import org.rust.lang.core.psi.RsMacroCall;
-import org.rust.lang.core.psi.ext.RsPossibleMacroCall;
 
 public class RsProblemsHolder {
     private final ProblemsHolder myHolder;

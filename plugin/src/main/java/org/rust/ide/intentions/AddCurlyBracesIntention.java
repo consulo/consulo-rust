@@ -6,17 +6,25 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsPath;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
 import org.rust.lang.core.psi.RsUseItem;
 import org.rust.lang.core.psi.RsUseSpeck;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
 import org.rust.lang.core.psi.ext.impl.RsUseSpeckUtil;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+
+import java.util.List;
 
 /**
  * Adds curly braces to singleton imports, changing from this
@@ -32,15 +40,45 @@ import consulo.localize.LocalizeValue;
  * </pre>
  */
 public class AddCurlyBracesIntention extends RsElementBaseIntentionAction<AddCurlyBracesIntention.Context> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.AddCurlyBracesIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.name.add.curly.braces"));
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
 
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return getText();
-        }
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddCurlyBracesDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddCurlyBracesBefore(),
+            RustLocalize.intentionAddCurlyBracesAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.name.add.curly.braces"));
+    }
 
     @Override
     public InvokeInside getAttributeMacroHandlingStrategy() {

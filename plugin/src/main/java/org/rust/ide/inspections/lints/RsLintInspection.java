@@ -4,35 +4,21 @@
  */
 
 package org.rust.ide.inspections.lints;
-import consulo.language.editor.inspection.SuppressQuickFix;
-
-import consulo.language.editor.inspection.LocalQuickFix;
-import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
-import consulo.language.editor.inspection.ProblemHighlightType;
-import consulo.language.editor.inspection.ProblemDescriptor;
-import consulo.language.editor.inspection.ProblemsHolder;
-import consulo.language.editor.inspection.scheme.InspectionManager;
-import consulo.language.editor.inspection.LocalInspectionTool;
-import consulo.language.editor.inspection.LocalInspectionToolSession;
-import consulo.project.Project;
 import consulo.document.util.TextRange;
-import consulo.language.psi.PsiComment;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemHighlightType;
+import consulo.language.editor.inspection.SuppressQuickFix;
+import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiNamedElement;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.rust.RsBundle;
 import org.rust.ide.inspections.RsLocalInspectionTool;
 import org.rust.ide.inspections.RsProblemsHolder;
 import org.rust.lang.core.psi.*;
 import org.rust.lang.core.psi.ext.*;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 
 public abstract class RsLintInspection extends RsLocalInspectionTool {
 

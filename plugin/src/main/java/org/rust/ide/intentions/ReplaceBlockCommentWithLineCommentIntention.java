@@ -6,35 +6,70 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.ast.IElementType;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.rust.RsBundle;
 import org.rust.ide.intentions.util.macros.InvokeInside;
 import org.rust.ide.utils.PsiModificationUtil;
-import org.rust.lang.core.psi.impl.RsPsiFactory;
-import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.psi.RsTokenType;
-import consulo.language.ast.IElementType;
-import consulo.localize.LocalizeValue;
+import org.rust.lang.core.psi.ext.impl.PsiElementExt;
+import org.rust.lang.core.psi.impl.RsPsiFactory;
+
+import java.util.List;
 
 public class ReplaceBlockCommentWithLineCommentIntention extends RsElementBaseIntentionAction<PsiComment> {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.ReplaceBlockCommentWithLineCommentIntention";
+    }
+
+    @Override
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionReplaceBlockCommentWithLineCommentDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionReplaceBlockCommentWithLineCommentBefore(),
+            RustLocalize.intentionReplaceBlockCommentWithLineCommentAfter()
+        ));
+    }
 
     private static final int BLOCK_COMMENT_DELIMITER_LEN = 2; // the length of /* or */
 
-    @Nonnull
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return getFamilyName();
-        }
-
     @Nonnull
-    public consulo.localize.LocalizeValue getFamilyName() {
-        return consulo.localize.LocalizeValue.of(RsBundle.message("intention.family.name.replace.with.end.line.comment"));
-        }
+    public LocalizeValue getName() {
+        return LocalizeValue.of(RsBundle.message("intention.family.name.replace.with.end.line.comment"));
+    }
 
     @Nonnull
     @Override

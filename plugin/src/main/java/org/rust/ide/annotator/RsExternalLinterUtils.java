@@ -5,53 +5,55 @@
 
 package org.rust.ide.annotator;
 
-import org.rust.stdext.Lazy;
-import consulo.language.editor.rawHighlight.HighlightDisplayKey;
-import consulo.language.editor.rawHighlight.HighlightInfo;
-import consulo.language.editor.rawHighlight.HighlightInfoType;
-import consulo.language.editor.inspection.SuppressIntentionActionFromFix;
-import consulo.language.editor.annotation.HighlightSeverity;
-import consulo.disposer.Disposable;
-import consulo.ui.UIAction;
-import consulo.util.concurrent.coroutine.CoroutineScope;
-import consulo.logging.Logger;
-import consulo.document.Document;
 import consulo.application.progress.EmptyProgressIndicator;
 import consulo.application.progress.ProgressIndicator;
 import consulo.application.progress.ProgressManager;
 import consulo.application.progress.Task;
-import consulo.project.Project;
+import consulo.component.messagebus.MessageBus;
+import consulo.disposer.Disposable;
 import consulo.disposer.Disposer;
+import consulo.document.Document;
 import consulo.document.util.TextRange;
-import consulo.project.ui.wm.WindowManager;
+import consulo.language.editor.annotation.HighlightSeverity;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.SuppressIntentionActionFromFix;
+import consulo.language.editor.rawHighlight.HighlightDisplayKey;
+import consulo.language.editor.rawHighlight.HighlightInfo;
+import consulo.language.editor.rawHighlight.HighlightInfoType;
+import consulo.language.psi.AnyPsiChangeListener;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.psi.AnyPsiChangeListener;
 import consulo.language.psi.PsiModificationTracker;
+import consulo.localize.LocalizeValue;
+import consulo.logging.Logger;
+import consulo.process.ExecutionException;
+import consulo.process.util.ProcessOutput;
+import consulo.project.Project;
+import consulo.project.ui.wm.StatusBar;
+import consulo.project.ui.wm.WindowManager;
+import consulo.ui.UIAction;
+import consulo.util.concurrent.coroutine.CoroutineScope;
 import consulo.util.io.PathUtil;
 import consulo.util.io.URLUtil;
-import org.apache.commons.lang3.StringEscapeUtils;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import org.apache.commons.lang3.StringEscapeUtils;
 import org.rust.RsBundle;
+import org.rust.cargo.api.toolchain.RustcMessage;
 import org.rust.cargo.api.workspace.PackageOrigin;
 import org.rust.cargo.toolchain.RsToolchainBase;
+import org.rust.cargo.toolchain.tools.Cargo;
 import org.rust.cargo.toolchain.tools.CargoCheckArgs;
-import org.rust.cargo.toolchain.tools.CargoExtUtil;
 import org.rust.ide.fixes.ApplySuggestionFix;
 import org.rust.ide.inspections.lints.RsLint;
 import org.rust.ide.inspections.lints.RsSuppressQuickFix;
 import org.rust.ide.status.RsExternalLinterWidget;
 import org.rust.lang.RsConstants;
-import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.lang.core.psi.ext.impl.RsElementUtil;
+import org.rust.lang.core.psi.impl.RsFile;
 import org.rust.openapiext.*;
-import org.rust.openapiext.JsonUtils;
-import org.rust.stdext.StdextUtil;
+import org.rust.stdext.Lazy;
 import org.rust.stdext.RsResult;
-import consulo.process.ExecutionException;
-import consulo.process.util.ProcessOutput;
-import org.rust.cargo.toolchain.tools.Cargo;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -60,12 +62,6 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import org.rust.cargo.api.toolchain.RustcMessage;
-import consulo.component.messagebus.MessageBus;
-import consulo.language.editor.intention.IntentionAction;
-import consulo.localize.LocalizeValue;
-import consulo.project.ui.wm.StatusBar;
 
 public final class RsExternalLinterUtils {
     public static final RsExternalLinterUtils INSTANCE = new RsExternalLinterUtils();
@@ -288,7 +284,7 @@ public final class RsExternalLinterUtils {
             }
             if (singleFix != null) {
                 PsiElement element = singleFix.getStartElement() != null ? singleFix.getStartElement() : singleFix.getEndElement();
-                List<IntentionAction> options = new ArrayList<>();
+                List<LocalQuickFix> options = new ArrayList<>();
                 if (element != null && message.lint != null) {
                     RsSuppressQuickFix[] actions = RsSuppressQuickFix.createSuppressFixes(element, message.lint);
                     Collections.addAll(options, SuppressIntentionActionFromFix.convertBatchToSuppressIntentionActions(actions));

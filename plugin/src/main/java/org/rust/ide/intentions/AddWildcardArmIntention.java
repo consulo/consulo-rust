@@ -6,23 +6,63 @@
 package org.rust.ide.intentions;
 
 import consulo.codeEditor.Editor;
-import consulo.project.Project;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
+import consulo.localize.LocalizeValue;
+import consulo.project.Project;
+import consulo.rust.localize.RustLocalize;
+import jakarta.annotation.Nonnull;
 import org.rust.ide.fixes.AddRemainingArmsFix;
 import org.rust.ide.fixes.AddWildcardArmFix;
+import org.rust.lang.RsFileType;
+import org.rust.lang.RsLanguage;
 import org.rust.lang.core.match.Pattern;
 import org.rust.lang.core.psi.RsMatchExpr;
 import org.rust.lang.core.psi.ext.impl.RsPsiJavaUtil;
 
 import java.util.List;
-import consulo.localize.LocalizeValue;
 
 public class AddWildcardArmIntention extends AddRemainingArmsIntention {
+    @Override
+    @Nonnull
+    public String getId() {
+        return "rust.AddWildcardArmIntention";
+    }
 
     @Override
-    public consulo.localize.LocalizeValue getText() {
-        return consulo.localize.LocalizeValue.of(AddWildcardArmFix.NAME);
-        }
+    @Nonnull
+    public Language getLanguage() {
+        return RsLanguage.INSTANCE;
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getDescription() {
+        return RustLocalize.intentionAddWildcardArmDescription();
+    }
+
+    @Override
+    @Nonnull
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            RsFileType.INSTANCE,
+            RustLocalize.intentionAddWildcardArmBefore(),
+            RustLocalize.intentionAddWildcardArmAfter()
+        ));
+    }
+
+    @Override
+    @Nonnull
+    public LocalizeValue getName() {
+        return LocalizeValue.of(AddWildcardArmFix.NAME);
+    }
 
     @Override
     public Context findApplicableContext(Project project, Editor editor, PsiElement element) {
